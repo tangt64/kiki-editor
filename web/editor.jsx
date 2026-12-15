@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from "react";
 import { basicSetup } from "codemirror";
-import { EditorView, Decoration, keymap } from "@codemirror/view";
+import { EditorView, Decoration, keymap, ViewPlugin } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
 import { indentWithTab } from "@codemirror/commands";
 import { modes, graphite } from "./languages";
@@ -45,6 +45,59 @@ export function diffRows(base, blocks, final) {
   unchanged(src.length);
   return rows;
 }
+function visibleLines(view, model) {
+  const { rows, focus } = model.current;
+  const doc = view.state.doc;
+  const marks = [];
+  let last = 0;
+  for (const range of view.visibleRanges) {
+    const stop = doc.lineAt(range.to).number;
+    for (
+      let n = Math.max(last + 1, doc.lineAt(range.from).number);
+      n <= stop;
+      n++
+    ) {
+      const row = rows?.[n - 1];
+      if (row)
+        marks.push(
+          Decoration.line({
+            class:
+              row.type + (row.id != null && row.id === focus ? " chosen" : ""),
+          }).range(doc.line(n).from),
+        );
+      last = n;
+    }
+  }
+  return Decoration.set(marks);
+}
+function visibleDiff(model) {
+  return ViewPlugin.fromClass(
+    class {
+      constructor(view) {
+        this.decorations = visibleLines(view, model);
+        this.version = model.current;
+      }
+      update({ view, docChanged, viewportChanged }) {
+        if (docChanged || viewportChanged || this.version !== model.current) {
+          this.version = model.current;
+          this.decorations = visibleLines(view, model);
+        }
+      }
+    },
+    { decorations: (v) => v.decorations },
+  );
+}
+function renderRows(rows, follow) {
+  return rows
+    .map(
+      (r) =>
+        r.value.replace(/\r?\n$/, "") +
+        (!follow && r.type !== "plain" && !r.value.endsWith("\n")
+          ? " ⏎없음"
+          : ""),
+    )
+    .join("\n");
+}
 export function Editor({
   path,
   value,
@@ -60,6 +113,8 @@ export function Editor({
   lsp,
   format,
 }) {
+  const model = useRef({ rows, focus }),
+    rendered = useRef("");
   const mount = useRef(),
     change = useRef();
   change.current = update;
@@ -84,17 +139,9 @@ export function Editor({
     return { line: row.number, column: pos - row.from + 1 };
   }
   useLayoutEffect(() => {
-    const text = rows
-      ? rows
-          .map(
-            (r) =>
-              r.value.replace(/\r?\n$/, "") +
-              (!follow && r.type !== "plain" && !r.value.endsWith("\n")
-                ? " ⏎없음"
-                : ""),
-          )
-          .join("\n")
-      : value;
+    model.current = { rows, focus };
+    const text = rows ? renderRows(rows, follow) : value;
+    rendered.current = text;
     const state = EditorState.create({
       doc: text,
       extensions: [
@@ -169,42 +216,80 @@ export function Editor({
           spellcheck: "false",
         }),
         EditorView.updateListener.of((u) => {
-          if (u.docChanged) change.current(u.state.doc.toString());
+          if (u.docChanged && !rows) change.current(u.state.doc.toString());
         }),
-        rows
-          ? EditorView.decorations.compute(["doc"], (s) =>
-              Decoration.set(
-                rows.map((r, i) =>
-                  Decoration.line({
-                    class:
-                      r.type +
-                      (r.id != null && r.id === focus ? " chosen" : ""),
-                  }).range(s.doc.line(i + 1).from),
-                ),
-              ),
-            )
-          : [],
+        rows ? visibleDiff(model) : [],
       ],
     });
     const v = new EditorView({ state, parent: mount.current });
 
     editor.current = v;
-    const idx = rows?.findIndex((r) => r.id === focus);
-    if (idx >= 0 || follow)
-      v.dispatch({
-        effects: EditorView.scrollIntoView(
-          follow ? state.doc.length : state.doc.line(idx + 1).from,
-          { y: follow ? "end" : "center" },
-        ),
-      });
     return () => v.destroy();
   }, [
     path,
-    rows,
-    focus,
+    !!rows,
     locked,
     follow,
     lang,
+    settings.size,
+    settings.tab,
+    settings.tabs,
+    settings.wrap,
+    !!lsp,
+  ]);
+  useLayoutEffect(() => {
+    const v = editor.current;
+    if (!v || !rows) return;
+    const old = rendered.current;
+    const next = model.current.rows === rows ? old : renderRows(rows, follow);
+    model.current = { rows, focus };
+    let changes;
+    if (next !== old) {
+      let from = 0,
+        end = 0;
+      while (
+        from < next.length &&
+        from < old.length &&
+        next[from] === old[from]
+      )
+        from++;
+      while (
+        end < next.length - from &&
+        end < old.length - from &&
+        next[next.length - 1 - end] === old[old.length - 1 - end]
+      )
+        end++;
+      changes = {
+        from,
+        to: old.length - end,
+        insert: next.slice(from, next.length - end),
+      };
+      rendered.current = next;
+    }
+    const idx = follow ? -1 : rows.findIndex((r) => r.id === focus);
+    const pos = follow
+      ? next.length
+      : idx < 0
+        ? -1
+        : changes
+          ? next
+              .split("\n", idx)
+              .reduce((sum, line) => sum + line.length + 1, 0)
+          : v.state.doc.line(idx + 1).from;
+    v.dispatch({
+      changes,
+      effects:
+        pos < 0
+          ? []
+          : EditorView.scrollIntoView(pos, { y: follow ? "end" : "center" }),
+    });
+  }, [
+    rows,
+    focus,
+    follow,
+    path,
+    lang,
+    locked,
     settings.size,
     settings.tab,
     settings.tabs,

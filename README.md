@@ -96,7 +96,7 @@ PowerShell에서 신뢰하는 저장소의 최상위 폴더를 지정합니다. 
 1. 탐색기에서 파일을 열거나 Ctrl+P로 파일과 명령을 검색합니다. 상단 오른쪽 버튼으로 양쪽 패널을 전환합니다.
 2. 여러 탭을 직접 고친 뒤 **수정 내용 검토**를 누릅니다. LLM을 사용하려면 수정 중인 내용을 먼저 처리하고 Assistant에서 전송할 파일을 확인합니다. 현재 파일은 자동 포함되며 클립 버튼으로 추가 파일을 선택합니다.
 3. 생성 중에 코드를 확인하고 필요하면 취소합니다. 실패하면 요청 내용을 확인하고 다시 전송합니다. 중단되거나 불완전한 응답은 저장 후보로 채택하지 않습니다.
-4. 이전·다음 화살표 또는 Alt+↑/↓로 변경 블록을 이동하며 **포함** 또는 **제외**를 결정합니다. 재작성은 같은 단계에서 원본과 이전 제안, 의견을 모델에 보냅니다. 새 제안이 도착하면 기존 결정을 초기화합니다.
+4. 이전·다음 화살표 또는 Alt+↑/↓로 변경 블록을 이동하며 **포함**(Alt+K) 또는 **제외**(Alt+X)를 결정합니다. 모든 블록을 결정한 뒤 Alt+Enter로 최종 확인을 엽니다. 검사 후 Tab으로 승인 후 저장 버튼에 이동하고 내용을 확인한 뒤 Enter를 누르세요. 재작성은 같은 단계에서 원본과 이전 제안, 의견을 모델에 보냅니다. 새 제안이 도착하면 기존 결정을 초기화합니다.
 5. 모든 블록을 처리한 뒤 **최종 확인**에서 포함한 변경만 비교합니다. **승인 후 저장**을 눌러야 디스크에 반영됩니다. **이전**으로 결정을 바꾸거나 **폐기**로 전체 제안과 남은 계획을 종료할 수 있습니다. 전부 제외했다면 폐기를 선택합니다.
 6. **체크포인트 복원**은 직전 저장을 되돌리는 변경을 검토 화면에 올립니다. 복원에도 승인과 저장이 필요합니다. 세션 메모리에 직전 저장 한 건만 유지합니다.
 
@@ -274,6 +274,7 @@ npm.cmd run build
 ~~~powershell
 node web/terminal.test.mjs
 node web/access.test.mjs
+node web/performance.test.mjs
 node web/projects.test.mjs
 node web/settings.test.mjs
 node web/review.test.mjs
@@ -298,6 +299,7 @@ Remove-Item Env:KIKI_GIT_INTEGRATION
 [개발 현황](PROGRESS.md) · [개발 원칙](AGENTS.md) · [디자인 시안](design-yellow.svg)
 
 리뷰 흐름은 [Zed](https://zed.dev/docs/ai/agent-panel), [Continue](https://docs.continue.dev/ide-extensions/edit/quick-start), [Aider](https://aider.chat/docs/git.html)를 참고했습니다.
+
 
 
 

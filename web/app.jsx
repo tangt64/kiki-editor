@@ -310,6 +310,26 @@ function App() {
         return;
       }
       if (e.target.closest?.(".termDock")) return;
+      if (
+        !dialog &&
+        pending &&
+        !busy &&
+        !final &&
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.target.closest?.("input,textarea,select")
+      ) {
+        const k = e.key.toLowerCase();
+        if (["k", "x", "enter"].includes(k)) {
+          e.preventDefault();
+          if (e.repeat) return;
+          if (k === "enter") {
+            if (all && kept.length) run("final");
+          } else if (target) decision(k === "k" ? "keep" : "exclude");
+          return;
+        }
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p") {
         e.preventDefault();
         show("search");
@@ -668,7 +688,11 @@ function App() {
               <Stream data={stream} />
             ) : doc ? (
               <Editor
-                key={file + ":" + s.Version + ":" + revision}
+                key={
+                  proposal
+                    ? file + ":review"
+                    : file + ":" + s.Version + ":" + revision
+                }
                 path={file}
                 value={doc.text}
                 {...ide.editorProps}
@@ -735,14 +759,14 @@ function App() {
               }
             }}
           />
-          <div className="actions">
+          <div className="actions" role="group" aria-label="검토 동작">
             <div className="grow">
               <b>
                 {waiting ? "다음 단계 준비" : pending ? "변경 검토" : label}
               </b>
               　
               {pending && (
-                <span className="dim">
+                <span className="dim" aria-live="polite">
                   {index >= 0 ? index + 1 : "–"} / {visible.length}
                 </span>
               )}
@@ -1193,6 +1217,10 @@ function ReviewButtons({
   kept,
   show,
 }) {
+  const back = useRef();
+  useEffect(() => {
+    if (final && !busy) back.current?.focus();
+  }, [final, busy]);
   return (
     <>
       <button disabled={!!busy} className="btn" onClick={() => run("reject")}>
@@ -1200,7 +1228,12 @@ function ReviewButtons({
       </button>
       {final ? (
         <>
-          <button className="btn" disabled={!!busy} onClick={() => run("back")}>
+          <button
+            ref={back}
+            className="btn"
+            disabled={!!busy}
+            onClick={() => run("back")}
+          >
             이전
           </button>
           <button
@@ -1223,6 +1256,8 @@ function ReviewButtons({
             재작성
           </button>
           <button
+            aria-keyshortcuts="Alt+X"
+            title="제외 (Alt+X)"
             aria-pressed={target?.Decision === "exclude"}
             disabled={!target || !!busy}
             className={"btn " + (target?.Decision === "exclude" ? "red" : "")}
@@ -1231,6 +1266,8 @@ function ReviewButtons({
             제외
           </button>
           <button
+            aria-keyshortcuts="Alt+K"
+            title="포함 (Alt+K)"
             aria-pressed={target?.Decision === "keep"}
             disabled={!target || !!busy}
             className={"btn " + (target?.Decision === "keep" ? "green" : "")}
@@ -1239,6 +1276,8 @@ function ReviewButtons({
             포함
           </button>
           <button
+            aria-keyshortcuts="Alt+Enter"
+            title="최종 확인 (Alt+Enter)"
             disabled={!!busy || !all || !kept.length}
             className="primary"
             onClick={() => run("final")}
