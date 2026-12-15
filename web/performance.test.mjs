@@ -31,17 +31,21 @@ const mock = createServer(async (req, res) => {
 });
 mock.listen(0, "127.0.0.1");
 await once(mock, "listening");
-const proc = spawn(".cache/kiki-check.exe", ["-gui", src], {
-  windowsHide: true,
-  env: {
-    ...process.env,
-    KIKI_CONFIG_HOME: dir,
-    KIKI_STREAM: "1",
-    KIKI_URL: "http://127.0.0.1:" + mock.address().port,
-    KIKI_MODEL: "mock",
-    KIKI_KEY: "",
+const proc = spawn(
+  process.env.KIKI_TEST_EXE || ".cache/kiki-check.exe",
+  ["-gui", src],
+  {
+    windowsHide: true,
+    env: {
+      ...process.env,
+      KIKI_CONFIG_HOME: dir,
+      KIKI_STREAM: "1",
+      KIKI_URL: "http://127.0.0.1:" + mock.address().port,
+      KIKI_MODEL: "mock",
+      KIKI_KEY: "",
+    },
   },
-});
+);
 const browser = await chromium.launch({ channel: "msedge", headless: true });
 const page = await browser.newPage({ viewport: { width: 1380, height: 824 } });
 const errors = [];

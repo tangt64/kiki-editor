@@ -37,10 +37,14 @@ const b = (name) => page.getByRole("button", { name, exact: true });
 const click = (name) => b(name).click();
 async function start() {
   proc?.kill();
-  proc = spawn(".cache/kiki-check.exe", ["-gui", "-tools", root], {
-    windowsHide: true,
-    env,
-  });
+  proc = spawn(
+    process.env.KIKI_TEST_EXE || ".cache/kiki-check.exe",
+    ["-gui", "-tools", root],
+    {
+      windowsHide: true,
+      env,
+    },
+  );
   const [url] = await once(createInterface({ input: proc.stdout }), "line");
   await page.goto(url);
   await page.locator(".cm-content").first().waitFor();

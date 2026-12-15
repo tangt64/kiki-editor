@@ -9,7 +9,10 @@ import (
 	"strings"
 )
 
+const webVersion = "1.0.0"
+
 func main() {
+	version := flag.Bool("version", false, "print KIKI Editor version")
 	tui := flag.Bool("tui", false, "keyboard editor")
 	desktop := flag.Bool("desktop", false, "native Windows editor")
 	storeKey := flag.Bool("store-key", false, "save KIKI_KEY in Windows credentials")
@@ -28,6 +31,10 @@ func main() {
 	shared := flag.String("shared", "", "shared server configuration path")
 	hash := flag.Bool("password-hash", false, "read password from stdin and output a salted hash")
 	flag.Parse()
+	if *version {
+		fmt.Println("KIKI Editor Web " + webVersion)
+		return
+	}
 	if *hash {
 		printHash()
 		return

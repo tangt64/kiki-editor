@@ -48,7 +48,7 @@ module.exports = async function ({
       return deny();
     if (req.url.endsWith("/exchange")) {
       if (
-        !["once", "other", "second", "browser"].includes(x.Code) ||
+        !["once", "other", "second", "browser", "manual"].includes(x.Code) ||
         used.has(x.Code)
       )
         return deny();
@@ -227,15 +227,27 @@ module.exports = async function ({
     await click("허용된 기능 활성화");
     await click("터미널 (Ctrl+`)");
     await page.getByLabel("셸 선택").selectOption("cmd");
+    const opening = page.waitForEvent("websocket");
     await click("연결");
+    const socket = await opening;
     await page.waitForFunction(() =>
       Array.from(document.querySelectorAll(".xterm-rows")).some((row) =>
         row.textContent.includes("Microsoft"),
       ),
     );
+    const closed = socket.waitForEvent("close", { timeout: 12000 });
+    const before = disconnected;
     revoked = true;
+    await Promise.all([closed, button("로그인").waitFor()]);
+    assert.ok(disconnected > before);
+    revoked = false;
+    await click("터미널랩 연결");
+    await page.getByLabel("일회성 코드").fill("manual");
+    await click("읽기 전용으로 연결");
+    await button("터미널랩 자원").waitFor();
+    await click("로그아웃");
     await button("로그인").waitFor();
-    assert.ok(disconnected >= 2);
+    console.log("PASS revoked socket closure, manual reconnect and logout");
     console.log(
       "PASS browser portal handoff, terminal, resource revocation and logout",
     );

@@ -1,6 +1,23 @@
-# KIKI Editor
+# KIKI Editor Web 1.0.0
 
 Go 기반 로컬 코드 에디터입니다. 웹에서는 직접 편집하거나 LLM에 작업을 요청하고, 변경 블록을 검토한 뒤 승인한 내용만 저장합니다. 웹 화면과 콘솔은 같은 Go 리뷰 엔진을 사용합니다.
+
+## 배포본 설치 및 복원
+
+Windows amd64 ZIP은 압축을 풀고 바로 실행할 수 있습니다. 버전은 `.\kiki-web.exe -version`으로 확인합니다. 설치를 원하면 PowerShell에서 다음 명령을 사용하세요. 프로그램 교체 전에는 검토를 보관하고 기존 프로세스를 종료하세요.
+
+~~~powershell
+.\setup.ps1 -Web -Action Install
+& "$env:LOCALAPPDATA\KIKI Editor Web\kiki-web.exe" -gui .\example.txt
+# 새 버전의 압축을 푼 디렉터리에서 업데이트
+.\setup.ps1 -Web -Action Update
+# 필요할 때 직전 실행 파일로 복원
+.\setup.ps1 -Web -Action Rollback
+~~~
+
+설치 스크립트는 실행 파일의 SHA-256을 ZIP 안의 체크섬과 대조합니다. 배포 파일은 별도 SHA256SUMS.txt와도 비교하세요. 롤백은 프로그램만 복원합니다. 사용자 설정, 승인 저장한 소스와 Git 이력은 유지합니다. `-Web -Action Remove`는 설치한 웹 실행 파일과 이전 버전을 제거합니다. 데스크톱 설치 옵션은 별도 패키지용입니다.
+
+Linux amd64에서는 tar.gz를 새 디렉터리에 풀고 `./kiki -version`, `./kiki -gui ./example.txt`를 실행합니다. 업데이트할 때 이전 디렉터리를 보존하고 작업 프로젝트와 설정 폴더는 분리하세요. 원격 VM의 kiki는 SSH 비대화형 PATH에 설치합니다.
 
 ## 시작하기
 
@@ -204,7 +221,7 @@ $env:KIKI_IMAGE = "docker.io/library/golang:1.25-bookworm"
 
 - 로컬 웹 도구 모드에서는 Ctrl+P → **SSH 작업공간**으로 등록·즐겨찾기·SFTP 목록·연결·종료를 관리합니다. 프로필은 사용자 설정 폴더의 kiki-editor/servers.json에 저장합니다. `KIKI_CONFIG_HOME`과 `KIKI_SSH_CONFIG`로 별도 폴더와 SSH 설정 파일을 선택할 수 있습니다. 경로는 영문·숫자·공백·점·밑줄·하이픈·슬래시를 지원합니다.
 - 기본 읽기 전용은 KIKI 세션에 적용됩니다. 운영 환경에서는 서버 계정의 권한도 제한하세요. 원격 명령은 쓰기 프로필과 명시적인 도구 사용 선택이 모두 필요합니다. SSH 별칭 및 서버가 신뢰할 수 있는지 먼저 확인하세요.
-- SFTP로 목록과 결과물을 가져옵니다. 편집·동기화는 SSH 터널을 통해 원격 Go 엔진에서 직접 처리합니다. 별도의 로컬 미러는 유지하지 않습니다. 승인 시 서버 원본과 비교하고 외부 변경이나 이전 버전은 거부합니다. 연결이 끊기면 재접속해서 저장 상태를 확인하세요. 미승인 후보의 재접속 복구는 지원하지 않습니다.
+- SFTP로 목록과 결과물을 가져옵니다. 편집·동기화는 SSH 터널을 통해 원격 Go 엔진에서 직접 처리합니다. 별도의 로컬 미러는 유지하지 않습니다. 승인 시 서버 원본과 비교하고 외부 변경이나 이전 버전은 거부합니다. 연결이 끊기면 재접속해서 저장 상태를 확인하세요. 미리 검토 보관함에 저장한 후보만 동일한 작업공간에서 복원할 수 있습니다.
 - 원격 화면에서 빌드 환경의 local은 해당 서버입니다. 도구 모드에서 실행·중지와 로그, 언어 서버를 사용합니다. 서버에서 직접 실행하는 작업은 최대 24시간이며 탭을 닫으면 중단될 수 있습니다. SSH 서비스 포워딩은 같은 번호의 로컬 루프백 포트 하나를 연결합니다. Ctrl+P의 **Git 변경 비교**는 현재 파일을 HEAD와 비교합니다. 다운로드는 현재 폴더에 같은 이름의 파일이 있으면 중단됩니다.
 
 ## 터미널 편집기
@@ -294,15 +311,16 @@ $env:KIKI_GIT_INTEGRATION = "1"
 Remove-Item Env:KIKI_GIT_INTEGRATION
 ~~~
 
+### 배포 검사
+
+Windows에서 `npm.cmd ci` 후 `.\release.ps1`은 웹 번들 생성, Go 기본 테스트와 vet, Windows·Linux 빌드, 패키징, 격리된 테스트 설치와 복원을 진행합니다. `-PriorExecutable`에 신뢰한 이전 버전의 전체 경로를 주면 실제 버전 간 검토 복원과 롤백을 검사합니다. 루트·internal/lab·internal/release 세 패키지를 검사합니다. dist에 버전이 붙은 ZIP, tar.gz 및 SHA-256 목록을 생성합니다.
+
+정식 배포 전 `.\release.ps1 -Full`을 실행합니다. 위 SSH 테스트 의존성, 로컬 Edge, Git과 git-http-backend, Python, .cache/bin/gopls.exe, Go 도구 및 bubblewrap이 준비된 WSL과 KIKI_WSL이 필요합니다. 로컬 리뷰·설정·Git, 공유 로그인·권한 회수, SSH·터미널·모의 포털, 대용량 변경, 명시적 승인, 격리 검사 및 테스트 설치가 모두 통과해야 합니다. 실제 포털 계정·상용 모델과 인터넷 공개 서버는 이 검사에 포함하지 않습니다.
+
+Linux 배포본은 저장소 루트에서 `python3 web/linux-package.test.py dist/KIKI-Editor-Web-1.0.0-linux-amd64.tar.gz`로 체크섬과 실행 권한, 파일 API와 검토 폐기를 확인할 수 있습니다.
+
 환경별 추가 검증은 KIKI_TEST_DESKTOP=1(Windows WebView2), KIKI_WSL=배포판명(격리 검사), KIKI_INTEGRATION=1(로컬 SDK·LSP)을 설정하고 Go 테스트를 실행합니다. 웹 통합 테스트는 .cache/kiki-check.exe를 사용합니다. Windows 패키지에는 WebView2 Runtime과 개발 언어별 도구가 포함되지 않습니다.
 
 [개발 현황](PROGRESS.md) · [개발 원칙](AGENTS.md) · [디자인 시안](design-yellow.svg)
 
 리뷰 흐름은 [Zed](https://zed.dev/docs/ai/agent-panel), [Continue](https://docs.continue.dev/ide-extensions/edit/quick-start), [Aider](https://aider.chat/docs/git.html)를 참고했습니다.
-
-
-
-
-
-
-
