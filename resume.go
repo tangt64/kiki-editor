@@ -55,6 +55,7 @@ func (p *project) journalPath() (string, error) {
 }
 
 type journal struct {
+	Execution                                          *executionProof `json:"Execution,omitempty"`
 	Scope                                              lab.Scope
 	Expires                                            time.Time
 	Prompt, Feedback, Candidate, Verification, Outcome string
@@ -114,7 +115,7 @@ func (p *project) saveJournal(expires time.Time) error {
 	if e := p.validate(p.inputs); e != nil {
 		return e
 	}
-	j := journal{Rules: p.savedRules, Scope: p.scope(), Expires: expires, Prompt: p.Prompt, Feedback: p.Feedback, Plan: p.Plan, Step: p.Step, Repairs: p.repairs, Inputs: p.inputs, Audit: p.Audit, History: p.History, Candidate: p.Candidate, Verification: p.Verification, Blocked: p.FailedReview || p.Audit != nil && p.Audit.Blocked}
+	j := journal{Execution: p.Execution, Rules: p.savedRules, Scope: p.scope(), Expires: expires, Prompt: p.Prompt, Feedback: p.Feedback, Plan: p.Plan, Step: p.Step, Repairs: p.repairs, Inputs: p.inputs, Audit: p.Audit, History: p.History, Candidate: p.Candidate, Verification: p.Verification, Blocked: p.FailedReview || p.Audit != nil && p.Audit.Blocked}
 	for _, d := range p.Review {
 		text, e := d.compose(false)
 		if e != nil {

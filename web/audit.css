@@ -78,3 +78,26 @@
   display: flex;
   flex-wrap: wrap;
 }
+.evidence {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.evidence .proofSummary {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+}
+.evidence .finding {
+  background: var(--base);
+  padding: 8px;
+}
+.evidence .finding p {
+  margin: 4px 0;
+}
+.evidence .finding summary {
+  color: var(--dim);
+  font-weight: 400;
+}

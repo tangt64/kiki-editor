@@ -176,6 +176,8 @@ $env:KIKI_IMAGE = "docker.io/library/golang:1.25-bookworm"
 
 ## 지속 검토 에이전트
 
+항목별 자동 실행 근거를 연결하려면 요구사항 끝에 테스트 이름을 대괄호로 적습니다. 예를 들어 `빈 이름일 때 기본 인사 반환 [TestEmptyName]`을 입력하고 반복 검증 환경을 선택하세요. 격리된 Go 테스트에서 실제 실행을 시작한 이름과 종료 이벤트를 대조합니다. 테스트가 없거나 건너뛰었거나 출력이 잘린 항목은 통과로 간주하지 않습니다. 이름 연결은 사용자가 지정하며 테스트가 요구사항을 충분히 검증하는지는 직접 확인해야 합니다. 재작성 후에는 직전 후보의 AI 판단과 이름별 테스트 결과를 현재 결과 옆에 표시합니다. 검사 결과와 관계없이 저장은 별도 승인이 필요합니다.
+
 1. Assistant에 작업을 입력하고 **검토 에이전트**를 펼칩니다. **요청문만 전송해 항목 분석**을 누르면 모델이 예상 동작과 확인 방법을 제안합니다. 한 줄에 한 항목씩 최대 32개를 편집할 수 있습니다. 직접 작성한 요구사항은 리뷰에 쓰이며 코드 생성에는 원래 작업 요청이 쓰입니다.
 2. 생성 중에는 임시 구문 진단을 표시합니다. 검토 후보가 생기면 전송할 파일과 검토 모델을 확인합니다. **AI 검토 요청**은 선택된 변경 파일의 원본·후보와 요구사항을 별도 요청으로 전송합니다. 빌드 로그는 자동으로 모델에 보내지 않습니다.
 3. **이 작업의 후보가 바뀔 때마다 AI 검토**를 선택하면 같은 작업에서 블록을 제외하거나 재작성할 때 재검토합니다. 미결정 블록은 잠정 포함합니다. 동일한 후보와 기준이면 최근 판정을 재사용합니다. 모델은 항목별 충족·미충족·미확인과 근거, 재현 예시, 위치를 반환합니다. 실제 검사 증거는 **실행 근거**에서 따로 확인하세요.
@@ -275,6 +277,8 @@ node web/access.test.mjs
 node web/projects.test.mjs
 node web/settings.test.mjs
 node web/review.test.mjs
+# KIKI_WSL을 설정한 격리 검증 환경에서만 실행
+node web/evidence.test.mjs
 $env:Path = "$PWD\go\bin;$env:Path"
 npm.cmd install --prefix .cache/ssh-test ssh2@1.17.0 --ignore-scripts
 node web/terminal-ssh.test.cjs
@@ -294,6 +298,7 @@ Remove-Item Env:KIKI_GIT_INTEGRATION
 [개발 현황](PROGRESS.md) · [개발 원칙](AGENTS.md) · [디자인 시안](design-yellow.svg)
 
 리뷰 흐름은 [Zed](https://zed.dev/docs/ai/agent-panel), [Continue](https://docs.continue.dev/ide-extensions/edit/quick-start), [Aider](https://aider.chat/docs/git.html)를 참고했습니다.
+
 
 
 

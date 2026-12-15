@@ -487,6 +487,9 @@ func (p *project) generate(ctx context.Context, c command, send func(token) erro
 	} else if c.Choice == "repair" {
 		p.repairs++
 	}
+	if c.Action == "rewrite" {
+		p.resetEvidence(true)
+	}
 	p.start(inputs, list, prompt, feedback)
 	p.refreshReview()
 	p.Saved = nil

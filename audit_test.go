@@ -68,7 +68,7 @@ func TestAuditLoop(t *testing.T) {
 	if e := p.generate(t.Context(), command{Action: "rewrite", Choice: "repair", Text: "repair now", Version: p.Version}, send); e != nil {
 		t.Fatal(e)
 	}
-	if audit().Audit.Blocked {
+	if audit().Audit.Blocked || p.Previous == nil || p.Previous.Audit == nil || !p.Previous.Audit.Blocked || p.Previous.Candidate == p.Candidate {
 		t.Fatal("repair")
 	}
 	if v, _ := p.read("main.go"); v != code {
@@ -211,6 +211,15 @@ func TestRegressionIsolation(t *testing.T) {
 		}
 	}
 	verify(true)
+	if p.Execution == nil || p.Execution.Tests["TestEdge"] != "pass" {
+		t.Fatal("missing named evidence", p.Execution)
+	}
 	decide(t, p, p.Review[0].Blocks[0].ID, "exclude")
+	if p.Execution != nil || p.Previous == nil {
+		t.Fatal("stale execution")
+	}
 	verify(false)
+	if p.Execution.Tests["TestEdge"] != "fail" {
+		t.Fatal("missing failure", p.Execution)
+	}
 }

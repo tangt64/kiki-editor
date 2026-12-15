@@ -174,7 +174,7 @@ func (p *project) plan(c command) ([]buildStep, error) {
 		}
 		if check {
 			env := list[0].env
-			list = append(list, buildStep{[]string{"go", "vet", pkg}, env}, buildStep{[]string{"go", "test", "-count=1", pkg}, env})
+			list = append(list, buildStep{[]string{"go", "vet", pkg}, env}, buildStep{[]string{"go", "test", "-json", "-count=1", pkg}, env})
 		}
 	case "c", "cpp":
 		compiler := "gcc"
@@ -505,27 +505,26 @@ func (p *project) build(ctx context.Context, c command, emit func(string) error)
 	if ctx.Err() != nil {
 		e = ctx.Err()
 	}
+	proof := executionResult(c, p.Candidate, log.buf.String(), e != nil)
 	if e != nil {
 		fmt.Fprintln(log, "\nFAIL ·", e)
+	} else if c.Action == "verify" {
+		fmt.Fprintln(log, "\n"+proof.Status)
 	} else if strings.Contains(log.buf.String(), "[no test files]") || strings.Contains(log.buf.String(), "[no tests to run]") {
-		fmt.Fprintln(log, "\n빌드 완료 · 실행한 테스트 없음")
-	} else if c.Action == "verify" && !strings.Contains(log.buf.String(), "ok  \t") {
-		fmt.Fprintln(log, "\n빌드 완료 · 테스트 미확인")
+		fmt.Fprintln(log, "\n실행한 테스트 없음")
 	} else {
 		fmt.Fprintln(log, "\nPASS")
 	}
 	p.mu.Lock()
 	if len(p.Review) > 0 {
-		status := "빌드 완료 · 테스트 미확인"
-		if e != nil {
-			status = "검증 실패"
-		} else if strings.Contains(log.buf.String(), "[no test files]") || strings.Contains(log.buf.String(), "[no tests to run]") {
-			status = "빌드 완료 · 테스트 없음"
-		} else if strings.Contains(log.buf.String(), "ok  \t") {
-			status = "Go 테스트 통과"
+		if err := p.validate(p.inputs); err != nil {
+			p.resetEvidence(false)
+			p.mu.Unlock()
+			return buildResult{}, err
 		}
-		p.Verification = status
-		p.record(status)
+		p.Execution = proof
+		p.Verification = proof.Status
+		p.record(proof.Status)
 		if e != nil {
 			p.FailedReview = true
 			p.failed = p.candidates()

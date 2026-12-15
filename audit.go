@@ -27,6 +27,8 @@ type reviewEntry struct {
 	Candidate, Action string
 }
 type ReviewState struct {
+	Execution                         *executionProof
+	Previous                          *priorEvidence
 	ReviewCostUSD                     float64
 	Reviewer, Candidate, Verification string
 	Audit                             *assessment
@@ -56,10 +58,8 @@ func (p *project) refreshReview() {
 		id = fmt.Sprintf("%x", sha256.Sum256(b))[:24]
 	}
 	if id != p.Candidate {
-		p.auditSequence++
+		p.resetEvidence(id != "" && p.Candidate != "")
 		p.Candidate = id
-		p.Audit = nil
-		p.Verification = ""
 	}
 }
 func (p *project) audit(ctx context.Context, c command) (ReviewState, error) {
@@ -92,11 +92,12 @@ func (p *project) audit(ctx context.Context, c command) (ReviewState, error) {
 		if len(p.Review) == 0 || c.Choice != p.Candidate {
 			return fail("검토 후보가 변경되었습니다")
 		}
-		if p.Audit != nil && slices.Equal(p.Audit.Requirements, rules) {
-			return p.ReviewState, nil
-		}
 		if e := p.validate(p.inputs); e != nil {
 			return ReviewState{}, e
+		}
+		if p.Audit != nil && slices.Equal(p.Audit.Requirements, rules) {
+			p.auditSequence++
+			return p.ReviewState, nil
 		}
 		for _, d := range p.Review {
 			v, e := d.selected()
@@ -136,7 +137,7 @@ func (p *project) audit(ctx context.Context, c command) (ReviewState, error) {
 			p.ReviewCostUSD += rate * float64(tokens) / 1e6
 		}
 	}
-	if seq != p.auditSequence || ctx.Err() != nil || p.Version != c.Version && c.Action == "criteria" {
+	if seq != p.auditSequence || ctx.Err() != nil || p.Version != c.Version {
 		return fail("만료된 검토 응답")
 	}
 	if e != nil {
@@ -151,6 +152,9 @@ func (p *project) audit(ctx context.Context, c command) (ReviewState, error) {
 		state := p.ReviewState
 		state.Audit = &assessment{Requirements: items}
 		return state, nil
+	}
+	if e := p.validate(p.inputs); e != nil {
+		return ReviewState{}, e
 	}
 	a := &assessment{Requirements: rules}
 	if json.Unmarshal([]byte(answer), &a.Checks) != nil || len(a.Checks) != len(rules) {

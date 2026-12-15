@@ -1,3 +1,4 @@
+import { Evidence } from "./evidence";
 import React, { useState, useEffect, useRef } from "react";
 import { syntax } from "./languages";
 import "./audit.css";
@@ -245,40 +246,7 @@ export function useAudit({
               AI 검토 요청
             </button>
           )}
-          {a && (
-            <>
-              {a.Requirements.join("\n") !== text && (
-                <strong>요구사항 변경 · 다시 검토하세요</strong>
-              )}
-              {a.Blocked && (
-                <button className="btn" disabled={!!busy} onClick={ide.fix}>
-                  검토 근거로 수정 요청
-                </button>
-              )}
-              {a.Checks.map((f, i) => (
-                <div key={i} className={"finding " + f.Status}>
-                  <b>
-                    {
-                      ["충족", "미충족", "미확인"][
-                        ["pass", "fail", "unknown"].indexOf(f.Status)
-                      ]
-                    }{" "}
-                    · {f.Severity}{" "}
-                  </b>
-                  {a.Requirements[i]}
-                  <br />
-                  {f.Evidence}
-                  <br />
-                  {f.Example}
-                  {f.Path && (
-                    <button onClick={() => ide.action({ ...f, Column: 1 })}>
-                      {f.Path}:{f.Line || 1}
-                    </button>
-                  )}
-                </div>
-              ))}
-            </>
-          )}
+          <Evidence s={s} text={text} ide={ide} />{" "}
           {s.Tools.Enabled && (
             <label>
               후보별 반복 검증 · {s.Review[0].Path}
