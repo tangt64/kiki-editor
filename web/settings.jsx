@@ -1,3 +1,4 @@
+import { identity } from "./access";
 import React, { useState } from "react";
 import {
   SlidersHorizontal,
@@ -298,7 +299,12 @@ export function Preferences({ s, state, call, D, locked, show }) {
               <p>
                 {p.LabHost || "관리자 주소 미설정"}
                 <br />
-                연결 안 됨 · WEB 11 연동 예정
+                {identity?.Lab
+                  ? identity.Scope.Project +
+                    " · " +
+                    identity.Scope.Resource +
+                    " 연결됨"
+                  : "공유 로그인 화면에서 터미널랩 연결을 선택하세요."}
               </p>
               <p>
                 관리자 환경 변수 KIKI_LAB_URL에 지정한 서버를 표시합니다. 이

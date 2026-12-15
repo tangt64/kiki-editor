@@ -22,11 +22,13 @@ import (
 var readOnly = flag.Bool("readonly", false, "read only workspace")
 var remoteLabel = flag.String("workspace", "", "remote workspace label")
 var tunnel = flag.Bool("tunnel", false, "exit when SSH disconnects")
+var labPort = flag.Int("lab-preview", 0, "authorized lab preview port")
 var listenPort = flag.Int("port", 0, "loopback port")
 
 func waitDisconnect(s *http.Server) { io.Copy(io.Discard, os.Stdin); s.Close() }
 
 type remoteProfile struct {
+	preview            int
 	Alias, Root        string
 	Writable, Favorite bool
 }
@@ -47,6 +49,9 @@ func (r remoteProfile) command(name string, port int, tools, tui bool) string {
 		a = append(a, "-readonly")
 	} else if tools {
 		a = append(a, "-tools")
+	}
+	if r.preview > 0 {
+		a = append(a, "-lab-preview", fmt.Sprint(r.preview))
 	}
 	return shellArgs(append(a, r.Root))
 }
@@ -103,7 +108,7 @@ func remote(name, register string, list, fav, write, browse bool, download strin
 		if len(args) != 2 || !terminalTarget.MatchString(register) {
 			return errors.New("-register NAME SSH_ALIAS /absolute/project")
 		}
-		r := remoteProfile{args[0], args[1], write, fav}
+		r := remoteProfile{Alias: args[0], Root: args[1], Writable: write, Favorite: fav}
 		if !r.valid() {
 			return errors.New("SSH 별칭과 절대 경로를 확인하세요")
 		}
@@ -178,6 +183,7 @@ func connectProfile(ctx context.Context, r remoteProfile, name string, forward i
 		c := exec.CommandContext(ctx, "sftp", append(opts, "-b", "-", r.Alias)...)
 		c.Stdin = strings.NewReader(command)
 		c.Stdout = output
+		c.Env = (toolsInfo{}).environment()
 		c.Stderr = os.Stderr
 		if e = c.Run(); e != nil {
 			return e
@@ -225,6 +231,7 @@ func connectProfile(ctx context.Context, r remoteProfile, name string, forward i
 		opts = append(opts, "-tt")
 	}
 	c := exec.CommandContext(ctx, "ssh", append(opts, r.Alias, r.command(name, port, tools, tui))...)
+	c.Env = (toolsInfo{}).environment()
 	c.Stderr = os.Stderr
 	if tui {
 		c.Stdin = os.Stdin

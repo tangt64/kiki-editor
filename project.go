@@ -80,6 +80,13 @@ func openProject(path string, tests bool, p *project) (*project, error) {
 	}
 	p.ReadOnly = *readOnly
 	p.Remote = *remoteLabel
+	if *tunnel && strings.HasPrefix(p.Remote, "lab-") && terminalTarget.MatchString(p.Remote) {
+		cfg, err := profilesPath()
+		if err != nil {
+			return nil, err
+		}
+		p.private = filepath.Join(filepath.Dir(cfg), "labs", p.Remote)
+	}
 	if !info.IsDir() {
 		p.single = filepath.Base(path)
 		path = filepath.Dir(path)

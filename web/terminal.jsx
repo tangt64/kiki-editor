@@ -72,7 +72,11 @@ function Surface({
     const observer = new ResizeObserver(resize);
     observer.observe(ref.current);
     tab.term = term;
-    const socket = new WebSocket("ws://" + location.host + "/terminal");
+    const socket = new WebSocket(
+      (location.protocol === "https:" ? "wss://" : "ws://") +
+        location.host +
+        "/terminal",
+    );
     socket.binaryType = "arraybuffer";
     const size = () => ({ Cols: term.cols, Rows: term.rows });
     socket.onopen = () =>

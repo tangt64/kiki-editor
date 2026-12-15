@@ -24,6 +24,7 @@ func main() {
 	gui := flag.Bool("gui", false, "browser interface")
 	tests := flag.Bool("test-go", false, "enable manual go test . for trusted projects")
 	toolsEnabled := flag.Bool("tools", false, "enable trusted workspace builds and language servers")
+	labCLI := flag.Bool("lab-console", false, "use the shared gateway in a console")
 	shared := flag.String("shared", "", "shared server configuration path")
 	hash := flag.Bool("password-hash", false, "read password from stdin and output a salted hash")
 	flag.Parse()
@@ -32,7 +33,7 @@ func main() {
 		return
 	}
 	if *shared != "" {
-		serveShared(*shared)
+		serveShared(*shared, *desktop, *labCLI)
 		return
 	}
 	if *storeKey {

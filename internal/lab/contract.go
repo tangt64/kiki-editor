@@ -22,6 +22,7 @@ const (
 	Approve     Action = "approve"
 	Execute     Action = "execute"
 	Terminal    Action = "terminal"
+	Preview     Action = "preview"
 )
 
 // Grant is a short-lived authorization decision, never a saved project setting.
@@ -47,7 +48,7 @@ func (g Grant) Check(scope Scope, action Action, now time.Time) error {
 		return denied
 	}
 	switch action {
-	case Read, Propose, SendToModel, Verify, Approve, Execute:
+	case Read, Propose, SendToModel, Verify, Approve, Execute, Preview:
 		return nil
 	case Terminal:
 		if g.Permissions[Execute] {

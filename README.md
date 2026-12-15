@@ -53,6 +53,13 @@ $pw = Read-Host "새 암호 (12바이트 이상)" -AsSecureString
 - 사용자별로 별도 작업 디렉터리와 자원 ID를 지정하세요. 같은 Root를 설정하면 승인 후 파일 변경이 공유됩니다. read는 필수이며 propose는 편집·검토, approve는 최종 승인, send_to_model은 모델 전송을 허용합니다. 승인과 전송에는 propose도 필요합니다.
 - 공유 호스트에서 직접 연 경로에서는 Git 명령, 터미널, 언어 서버, 빌드와 임의 경로 열기를 차단합니다. 사용자별 설정·검토 보관본과 승인 기록은 관리자 폴더 아래 .kiki-private에 저장합니다. 승인 기록에는 사용자와 작업공간 식별자, 시각, 후보 ID, 버전, 판정과 저장 결과를 남깁니다.
 
+## 터미널랩 연결
+
+`-shared`로 실행한 에디터의 **터미널랩 연결**에서 포털 일회성 코드를 입력합니다. 상단 랩 버튼에서 할당 자원과 경로를 확인한 다음 **허용된 기능 활성화**를 선택합니다. 실제 포털 서버에 연결하려면 [관리자 연동 설정](TERMINAL_LAB.md)이 필요합니다.
+
+- Windows에서 `-shared FILE -desktop`은 같은 로그인 화면을 WebView2에 엽니다.
+- `-shared FILE -lab-console`은 환경 변수 KIKI_LAB_CODE에서 일회성 코드를 받아 연결하는 줄 단위 클라이언트입니다. /read 파일, /activate, /ask 파일 요청, /keep, /approve, /reject, /quit을 지원합니다. /ask는 지정한 파일을 모델로 전송합니다. /keep으로 모든 블록을 포함하고 최종 내용을 본 다음 /approve로 저장합니다. 독립 TUI는 기존 동작을 유지합니다.
+
 ## 통합 설정
 
 상단 **설정** 또는 `Ctrl+,`(macOS는 `Cmd+,`)로 엽니다. 사용자 기본값을 저장한 뒤 필요한 항목만 프로젝트에서 변경하세요. 프로젝트 설정을 초기화하면 사용자 값으로 돌아갑니다. 이전 브라우저의 표시 옵션은 자동 이전되지 않습니다.
@@ -60,7 +67,7 @@ $pw = Read-Host "새 암호 (12바이트 이상)" -AsSecureString
 - 편집기 테마와 들여쓰기, 생성·검토 모델, 반복 검사 간격, 빌드 모드, 터미널 셸, Git 상태 표시를 선택합니다. SSH 작업공간도 여기서 열 수 있습니다.
 - 사용자 설정 폴더의 `kiki-editor/preferences`에 사용자용 `user.json`과 작업 폴더 경로 해시별 JSON을 저장합니다. 단일 파일은 상위 폴더를 기준으로 합니다. 설정 위치는 `KIKI_CONFIG_HOME`으로 분리할 수 있습니다.
 - 검토 횟수와 비용은 적용되는 한도 중 가장 낮은 값을 따릅니다. 비용 제한에는 `KIKI_REVIEW_USD_PER_MILLION`이 필요합니다. 누적 추정액이 한도에 도달하면 다음 검토를 차단하므로 마지막 호출로 예산을 넘을 수 있습니다.
-- API 키와 도구 실행 권한, 승인 규칙은 설정에서 변경할 수 없습니다. 관리자 지정 `KIKI_LAB_URL`은 서버 주소 확인용입니다. 터미널랩 로그인은 WEB 11에서 연결할 예정입니다.
+- API 키와 도구 실행 권한, 승인 규칙은 설정에서 변경할 수 없습니다. 관리자 지정 `KIKI_LAB_URL`은 서버 주소 확인용입니다. 터미널랩 인증은 공유 서버의 [모의 포털 연동 규격](TERMINAL_LAB.md)을 사용합니다.
 
 ## 프로젝트 및 Git
 
@@ -287,6 +294,7 @@ Remove-Item Env:KIKI_GIT_INTEGRATION
 [개발 현황](PROGRESS.md) · [개발 원칙](AGENTS.md) · [디자인 시안](design-yellow.svg)
 
 리뷰 흐름은 [Zed](https://zed.dev/docs/ai/agent-panel), [Continue](https://docs.continue.dev/ide-extensions/edit/quick-start), [Aider](https://aider.chat/docs/git.html)를 참고했습니다.
+
 
 
 

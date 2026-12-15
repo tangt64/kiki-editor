@@ -32,6 +32,7 @@ type assignment struct {
 	Allow                     []lab.Action
 }
 type sharedConfig struct {
+	Labs     []binding
 	Minutes  int
 	Accounts map[string]account
 }
@@ -50,12 +51,14 @@ func printHash() {
 }
 
 type accessSession struct {
-	ctx     context.Context
-	cancel  context.CancelFunc
-	grant   lab.Grant
-	project *project
-	serve   http.Handler
-	version [32]byte
+	portal   *portalSession
+	auditDir string
+	ctx      context.Context
+	cancel   context.CancelFunc
+	grant    lab.Grant
+	project  *project
+	serve    http.Handler
+	version  [32]byte
 }
 
 func (s *accessSession) allowed(actions ...lab.Action) bool {
@@ -70,7 +73,12 @@ func (s *accessSession) allowed(actions ...lab.Action) bool {
 	return true
 }
 func (s *accessSession) permit(c command) bool {
+	if s.portal != nil && !s.portal.active.Load() && c.Action != "state" && c.Action != "inspect" && c.Action != "read" {
+		return false
+	}
 	switch c.Action {
+	case "labPreview":
+		return s.portal != nil && s.allowed(lab.Preview)
 	case "state", "read", "inspect", "stop":
 		return s.allowed(lab.Read)
 	case "edit", "restore", "decide", "final", "reject", "back", "abandon", "format", "settings", "journal":
@@ -112,13 +120,13 @@ func (g *gateway) config() (sharedConfig, [32]byte, error) {
 			e = errors.New("config")
 		}
 	}
-	if cfg.Minutes < 1 || cfg.Minutes > 1440 || len(cfg.Accounts) == 0 {
+	if cfg.Minutes < 1 || cfg.Minutes > 1440 || len(cfg.Accounts)+len(cfg.Labs) == 0 {
 		e = errors.New("accounts")
 	}
 	return cfg, sha256.Sum256(raw), e
 }
 
-func serveShared(file string) {
+func serveShared(file string, desktop, console bool) {
 	path, e := filepath.Abs(file)
 	if e != nil {
 		log.Fatal(e)
@@ -134,13 +142,35 @@ func serveShared(file string) {
 	}
 	fmt.Printf("http://%s/\n", host)
 	srv := http.Server{Handler: g, ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
+	if desktop || console {
+		go srv.Serve(l)
+		defer func() {
+			srv.Close()
+			g.mu.Lock()
+			for _, s := range g.sessions {
+				s.cancel()
+			}
+			g.mu.Unlock()
+			g.workers.Wait()
+		}()
+		root := "http://" + host + "/"
+		if console {
+			e = labConsole(root, os.Stdin, os.Stdout)
+		} else {
+			e = desktopWindow(root)
+		}
+		if e != nil {
+			fmt.Fprintln(os.Stderr, e)
+		}
+		return
+	}
 	if e = srv.Serve(l); e != nil && e != http.ErrServerClosed {
 		log.Fatal(e)
 	}
 }
 func (g *gateway) current(s *accessSession) bool {
 	_, finger, e := g.config()
-	return e == nil && finger == s.version && s.allowed(lab.Read)
+	return e == nil && finger == s.version && s.allowed(lab.Read) && s.revalidate()
 }
 func (g *gateway) register(s *accessSession) string {
 	key := rand.Text()
@@ -154,6 +184,9 @@ func (g *gateway) register(s *accessSession) string {
 			g.mu.Lock()
 			delete(g.sessions, key)
 			g.mu.Unlock()
+			if s.portal != nil {
+				s.portal.provider.Disconnect(context.Background(), s.grant.Scope)
+			}
 			if p := s.project; p != nil {
 				p.closeLinks()
 				p.root.Close()
@@ -262,6 +295,10 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		handler(nil, g.host, "").ServeHTTP(w, r)
 		return
 	}
+	if r.URL.Path == "/terminal" && r.Method == "GET" {
+		g.portalTerminal(w, r)
+		return
+	}
 	if r.Method != "POST" || r.Header.Get("X-Kiki") == "" {
 		http.Error(w, "denied", 403)
 		return
@@ -271,6 +308,10 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if r.URL.Path == "/lab/exchange" {
+		g.exchange(w, r)
+		return
+	}
 	if r.URL.Path == "/login" {
 		g.login(w, r)
 		return
@@ -290,8 +331,16 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.cancel()
 		json.NewEncoder(w).Encode(true)
 		return
+	case "/lab/activate":
+		if s.portal == nil {
+			http.Error(w, "denied", 403)
+			return
+		}
+		s.portal.active.Store(true)
+		json.NewEncoder(w).Encode(s.info(""))
+		return
 	case "/identity":
-		json.NewEncoder(w).Encode(map[string]any{"Scope": s.grant.Scope, "Expires": s.grant.ExpiresAt, "Permissions": s.grant.Permissions})
+		json.NewEncoder(w).Encode(s.info(""))
 		return
 	case "/terminal":
 		http.Error(w, "denied", 403)

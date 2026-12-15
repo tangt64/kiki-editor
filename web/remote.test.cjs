@@ -99,6 +99,24 @@ const proxy = http.createServer((req, res) => {
   r.on("error", () => res.end());
   req.pipe(r);
 });
+proxy.on("upgrade", (req, socket, head) => {
+  const u = new URL(backend);
+  const peer = net.connect(+u.port, "127.0.0.1", () => {
+    const headers = { ...req.headers, host: u.host, origin: u.origin };
+    peer.write(
+      "GET /terminal HTTP/1.1\r\n" +
+        Object.entries(headers)
+          .map(([k, v]) => k + ": " + v)
+          .join("\r\n") +
+        "\r\n\r\n",
+    );
+    peer.write(head);
+    socket.pipe(peer).pipe(socket);
+  });
+  peer.on("error", () => socket.destroy());
+  socket.on("error", () => peer.destroy());
+  socket.on("close", () => peer.destroy());
+});
 const server = new Server({ hostKeys: [key.private] }, (client) => {
   clients.push(client);
   client
@@ -135,6 +153,9 @@ const server = new Server({ hostKeys: [key.private] }, (client) => {
             "-tunnel",
             "-workspace",
             "demo",
+            ...(info.command.includes("'-lab-preview'")
+              ? ["-lab-preview", String(preview.address().port)]
+              : []),
             ...(info.command.includes("'-tools'") ? ["-tools"] : []),
             ...(info.command.includes("'-readonly'") ? ["-readonly"] : []),
             project,
@@ -302,11 +323,20 @@ async function run() {
   await once(download, "exit");
   assert.equal(fs.readFileSync(dir + "/artifact", "utf8"), "abc");
   console.log("SFTP download PASS");
+  await require("./portal.fixture.cjs")({
+    dir,
+    launch,
+    first,
+    api,
+    env,
+    previewPort,
+    project,
+  });
 }
 const timer = setTimeout(() => {
   console.error("timeout");
   finish(1);
-}, 25000);
+}, 85000);
 function finish(code) {
   preview.close();
   model.close();

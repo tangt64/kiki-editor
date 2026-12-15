@@ -90,7 +90,7 @@ func handler(p *project, host, key string) http.Handler {
 			http.Error(w, "권한 없음", 403)
 			return
 		}
-		if p.ReadOnly && c.Action != "state" && c.Action != "read" && c.Action != "inspect" && c.Action != "gitDiff" {
+		if p.ReadOnly && c.Action != "state" && c.Action != "read" && c.Action != "inspect" && c.Action != "gitDiff" && c.Action != "labPreview" {
 			http.Error(w, "읽기 전용 작업공간", 403)
 			return
 		}
@@ -111,6 +111,17 @@ func handler(p *project, host, key string) http.Handler {
 			}
 			enc.Encode(out)
 			return
+		case "labPreview":
+			if !*tunnel || !c.Confirmed || p.Remote == "" {
+				http.Error(w, "denied", 403)
+				return
+			}
+			html, err := previewService(r.Context(), *labPort)
+			if err != nil {
+				fail(err)
+				return
+			}
+			enc.Encode(map[string]string{"HTML": html})
 		case "settings":
 			p.mu.Lock()
 			defer p.mu.Unlock()

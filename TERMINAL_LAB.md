@@ -1,6 +1,34 @@
 # KIKI Editor와 터미널랩 연동 설계
 
-2026-12-15 기준 WEB 11의 설계 초안이다. [Go 인터페이스](internal/lab/contract.go)와 [권한 검사 테스트](internal/lab/contract_test.go)를 준비했다. 실제 포털 구현, 인증된 연결 발급, 에디터 실행 경로 연결은 남아 있다.
+WEB 11의 에디터 연동과 모의 포털 규격이다. 실제 포털 서버의 발급·교환 API와 운영 자원은 별도 합의가 필요하다.
+
+## 모의 환경 실행
+
+공유 서버 설정에서 Accounts와 Labs를 함께 두거나 Labs만 둘 수 있다. 예시의 fixture는 관리자가 호스트 키를 사전 확인한 OpenSSH 별칭이다. 배정 자원별로 별도의 VM 또는 격리된 SSH 계정을 사용한다. 임의 셸 실행 권한은 해당 원격 계정이 접근할 수 있는 모든 경로에 영향을 줄 수 있다.
+
+~~~json
+{
+  "Minutes": 30,
+  "Labs": [{
+    "Scope": {"Provider":"test","User":"lee","Project":"sample","Resource":"vm1","Workspace":"repo"},
+    "Alias":"fixture", "Root":"/demo", "PreviewPort":8080,
+    "Allow":["read","propose","approve","send_to_model","verify","execute","terminal","preview"]
+  }]
+}
+~~~
+
+관리자는 KIKI_LAB_URL과 KIKI_LAB_TOKEN을 프로세스 환경에 주입한다. 포털 주소는 HTTPS를 사용하고 테스트용 127.0.0.1만 HTTP를 허용한다. 에디터에서 공유 모드 로그인 화면의 **터미널랩 연결**을 누르거나 포털에서 [editorButton](web/portal-launcher.mjs)에 신뢰한 에디터 origin과 일회성 코드 발급 함수를 전달한다. 리소스 선택과 코드를 발급하는 서버 구현은 포털 측 책임이다. 코드는 링크 fragment에서 읽은 직후 주소창에서 제거하고 POST 본문으로만 교환한다.
+
+| 포털 POST 경로 | 요청 | 응답 |
+|---|---|---|
+| /api/editor/exchange | Audience, Code | Scope, Permissions, Audience, Lease, Status, ExpiresAt |
+| /api/editor/refresh | Audience, Lease, Scope | 동일 범위의 유효한 할당 |
+| /api/editor/disconnect | Audience, Lease, Scope | 2xx |
+
+Audience는 kiki-editor, Status는 active, ExpiresAt은 RFC3339 UTC, Permissions는 동작별 boolean 객체다. 서버 간 인증은 Bearer 방식이다. 코드는 포털이 한 번만 받아야 하며 Lease는 에디터 서버 메모리에만 둔다. [통합 시험용 구현](web/portal.fixture.cjs)을 참고한다.
+
+SSH 프로필은 서버가 선택한다. 랩 버튼에서 배정 정보를 확인하고 허용된 기능을 활성화한다. 서비스 미리보기는 허용 포트의 루트에 GET 요청한 응답 중 최대 256 KiB를 스크립트 없이 표시한다. 브라우저에 직접 포트를 개방하지 않는다. 각 요청 및 2초 간격으로 할당을 재검증하고 권한 축소 또는 통신 실패 시 연결을 종료한다. 원격 KIKI도 같은 버전을 사용한다.
+
 
 ## 사용 흐름
 
@@ -40,3 +68,4 @@
 | 터미널 사용 중 자원 반납 | 기존 연결과 전달 포트가 종료된다. 같은 이름으로 다시 만든 자원에도 자동 연결하지 않는다. |
 | 정상적인 개발 세션 | 격리 검증이 성공해도 승인 전 원본이 유지된다. 저장에 성공한 뒤에만 다음 단계가 열린다. |
 | 포털이 없는 개인 환경 | 기존 로컬·SSH 프로젝트와 독립 TUI가 그대로 동작한다. |
+
