@@ -1,0 +1,15 @@
+/go/
+/sdk.zip
+/.cache/
+*.exe
+/node_modules/
+/build/
+*.exe~
+/dist/
+/web/kiki.js
+/web/kiki.css
+.env
+.env.*
+!.env.example
+*.pem
+*.key

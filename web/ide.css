@@ -1,0 +1,201 @@
+.toolset,
+.filetools,
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.toolset {
+  gap: 2px;
+  padding-right: 8px;
+  border-right: 1px solid var(--edge);
+}
+.toolset button {
+  font-size: 13px;
+}
+.toolset button:last-child span {
+  display: none;
+}
+.toolset button:first-child svg,
+.mode {
+  color: var(--gold);
+}
+.crumb {
+  margin: 8px 16px 8px 24px;
+  min-height: 31px;
+}
+.filetools {
+  font-size: 12px;
+  min-width: 0;
+}
+.filetools button {
+  padding: 5px;
+  color: var(--ink);
+}
+.filetools svg {
+  width: 15px;
+}
+footer .branch {
+  width: auto;
+  margin-left: 14px;
+}
+footer .mode {
+  font-weight: 600;
+}
+footer .mode svg {
+  width: 14px;
+}
+.prefs {
+  display: grid;
+  gap: 13px;
+  margin-top: 14px;
+}
+.prefs p {
+  line-height: 1.7;
+  color: var(--dim);
+  margin: 0;
+}
+.prefs select,
+.prefs input:not([type="checkbox"]) {
+  padding: 7px 10px;
+  border: 1px solid var(--edge);
+  background: var(--base);
+  border-radius: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.sdk {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(146px, 1fr));
+  gap: 4px;
+  color: var(--green);
+  font:
+    13px/1.7 Consolas,
+    monospace;
+}
+.problems {
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-block: 1px solid var(--edge);
+  height: clamp(125px, 24vh, 320px);
+  flex: none;
+  min-width: 0;
+}
+.problems .row {
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 13px;
+  gap: 3px;
+}
+.entries,
+.problems pre {
+  padding: 8px 12px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font:
+    13px/1.7 Consolas,
+    "Malgun Gothic",
+    monospace;
+}
+.entries button,
+.logline {
+  display: flex;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  justify-content: start;
+  width: 100%;
+  padding: 5px 4px;
+}
+.logline {
+  color: var(--red);
+  padding: 0;
+}
+.cm-editor .cm-lintRange-error {
+  text-decoration: underline wavy #ff818a;
+  text-underline-offset: 4px;
+}
+.cm-editor .cm-lintRange-warning {
+  text-decoration: underline wavy #eab85c;
+  text-underline-offset: 4px;
+}
+.cm-editor .cm-tooltip {
+  background: var(--field);
+  border-color: var(--edge);
+  color: var(--ink);
+}
+.cm-editor .cm-tooltip-autocomplete ul li[aria-selected] {
+  background: #473c1b;
+  color: var(--gold);
+}
+@media (max-width: 1160px) {
+  .toolset button span {
+    display: none;
+  }
+  .search {
+    width: 220px;
+  }
+  .project {
+    max-width: 12vw;
+  }
+}
+@media (max-width: 850px) {
+  .search {
+    width: auto;
+    position: static;
+    transform: none;
+    font-size: 0;
+    gap: 0;
+  }
+  .search small {
+    display: none;
+  }
+  footer .branch {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .crumb {
+    margin: 5px 9px;
+  }
+  .filetools span {
+    display: none;
+  }
+  footer {
+    gap: 2px;
+  }
+  footer > .cut {
+    display: none;
+  }
+  .toolset {
+    padding: 0;
+    border: 0;
+  }
+  header button,
+  .toolset button,
+  .search {
+    padding: 5px;
+  }
+  header .brand {
+    font-size: 15px;
+    gap: 5px;
+  }
+  .problems .row {
+    font-size: 11px;
+  }
+  .problems button {
+    padding: 5px;
+  }
+  .actions {
+    min-height: 60px;
+  }
+  footer .mode {
+    max-width: 105px;
+    overflow: hidden;
+  }
+  .problems {
+    height: 21vh;
+  }
+}

@@ -1,0 +1,79 @@
+dialog:has(.projects) {
+  width: min(94vw, 690px);
+}
+.projects {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.projects h4 {
+  margin: 6px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+  font-weight: 600;
+}
+.projects p,
+.projects code {
+  white-space: pre-wrap;
+}
+.projects input:not([type="checkbox"]),
+.projects select {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 11px;
+  background: var(--base);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  color: var(--ink);
+}
+.projectTabs,
+.projectLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.projectTabs {
+  border-bottom: 1px solid var(--edge);
+  padding: 14px 0 8px;
+  gap: 3px;
+}
+.projectTabs [aria-pressed="true"] {
+  background: #ffd34e14;
+  color: var(--gold);
+}
+.projects .projectPath {
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+}
+.projectOpen {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.projectOpen span {
+  max-width: 12vw;
+}
+@media (max-width: 850px) {
+  .projectOpen span {
+    display: none;
+  }
+  .projectOpen {
+    flex: none;
+  }
+  .projects .projectLine input:not([type="checkbox"]) {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 480px) {
+  .projectTabs button {
+    padding: 6px;
+  }
+  .projectTabs {
+    gap: 0;
+  }
+  header:has(.projectOpen) {
+    gap: 3px;
+  }
+}

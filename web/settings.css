@@ -1,0 +1,172 @@
+:root[data-theme="midnight"] {
+  --panel: #162135;
+  --base: #101827;
+  --edge: #334560;
+  --field: #1c2c43;
+  --dim: #b3c1d5;
+}
+:root[data-theme="contrast"] {
+  --panel: #101010;
+  --base: #050505;
+  --edge: #737373;
+  --field: #1b1b1b;
+  --dim: #d0d0d0;
+  --ink: white;
+}
+dialog:has(.settingsForm) {
+  width: min(94vw, 790px);
+  padding: 20px;
+  max-height: 94dvh;
+}
+.settingsForm {
+  font-size: 13px;
+}
+.settingsForm button {
+  font-size: 13px;
+}
+.scopeTabs,
+.prefFooter,
+.prefRow,
+.prefTools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.scopeTabs {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--edge);
+  overflow: auto;
+}
+.settingsForm button[aria-pressed="true"] {
+  color: var(--gold);
+  background: #ffd34e10;
+}
+.prefLayout {
+  display: grid;
+  grid-template-columns: 155px minmax(0, 1fr);
+}
+.prefMenu {
+  border-right: 1px solid var(--edge);
+  padding: 17px 12px 0 0;
+}
+.prefMenu button {
+  width: 100%;
+  justify-content: flex-start;
+  margin-bottom: 6px;
+  padding: 9px;
+}
+.prefBody {
+  padding: 16px 0 12px 22px;
+  min-height: 380px;
+  max-height: 56dvh;
+  overflow: auto;
+}
+.prefBody h3,
+.prefBody h4 {
+  margin: 0 0 8px;
+}
+.prefRow {
+  min-height: 53px;
+  border-bottom: 1px solid var(--edge);
+  padding: 6px 0;
+}
+.prefRow > div {
+  flex: 1;
+}
+.prefRow label {
+  display: block;
+  margin: 0;
+  padding: 0;
+}
+.prefRow small,
+.prefBody p {
+  color: var(--dim);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.prefBody p {
+  margin: 12px 0;
+}
+.prefRow input:not([type="checkbox"]),
+.prefRow select {
+  background: var(--base);
+  color: var(--ink);
+  padding: 7px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  width: 42%;
+  min-width: 0;
+}
+.prefRow input[type="checkbox"] {
+  accent-color: var(--gold);
+  width: 17px;
+  height: 17px;
+}
+.prefRow .prefUndo {
+  color: var(--dim);
+  padding: 6px;
+}
+.prefTools {
+  flex-wrap: wrap;
+}
+.prefTools span {
+  padding: 3px 7px;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+}
+.prefFooter {
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+}
+.settingsForm [role="alert"] {
+  color: var(--gold);
+  padding: 8px 0;
+}
+.toolset .prefOpen {
+  color: var(--ink);
+  gap: 5px;
+}
+@media (max-width: 700px) {
+  dialog:has(.settingsForm) {
+    padding: 12px;
+  }
+  .prefLayout {
+    display: block;
+  }
+  .prefMenu {
+    display: flex;
+    border: none;
+    overflow: auto;
+    padding: 6px 0;
+  }
+  .prefMenu button {
+    width: auto;
+    padding: 6px;
+  }
+  .prefBody {
+    padding: 0;
+    min-height: 0;
+    max-height: 52dvh;
+  }
+  .prefFooter button {
+    padding: 6px;
+  }
+  .scopeTabs {
+    padding: 6px 0;
+  }
+  .prefRow {
+    gap: 3px;
+  }
+  .prefMenu svg {
+    display: none;
+  }
+  header .project {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  header .brand b,
+  .prefOpen svg {
+    display: none;
+  }
+}

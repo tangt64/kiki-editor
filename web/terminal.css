@@ -1,0 +1,173 @@
+.termDock:not([hidden]) {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  position: relative;
+  max-height: 55%;
+  min-height: 110px;
+  border-top: 1px solid var(--edge);
+  background: var(--base);
+  font-size: 12px;
+  min-width: 0;
+}
+.termDock.full:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  max-height: none;
+  height: 100dvh !important;
+}
+.termGrip {
+  position: absolute;
+  top: -4px;
+  height: 8px;
+  width: 100%;
+  cursor: ns-resize;
+  touch-action: none;
+  z-index: 3;
+}
+.termGrip:hover {
+  border-top: 2px solid var(--gold);
+}
+.termBar,
+.termTabs,
+.termTabs > div,
+.termFields,
+.termBody {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.termBar,
+.termTabs {
+  flex: none;
+  border-bottom: 1px solid var(--edge);
+  background: var(--panel);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 0 6px;
+  color: var(--dim);
+}
+.termBar {
+  height: 36px;
+}
+.termBar button,
+.termTabs button {
+  font-size: 12px;
+  padding: 4px 7px;
+  gap: 5px;
+}
+.termBar button.termSelected,
+.termTabs .active {
+  color: var(--gold);
+}
+.termTabs > div {
+  flex: none;
+  border-right: 1px solid var(--edge);
+}
+.termTabs .active {
+  box-shadow: inset 0 -2px var(--gold);
+  background: var(--base);
+}
+.termBody {
+  align-items: stretch;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+.termScreen {
+  padding: 6px 0 3px 9px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  border-left: 1px solid var(--edge);
+}
+.termScreen.current:focus-within {
+  border-left-color: var(--gold);
+}
+.termScreen .xterm {
+  height: 100%;
+}
+.termForm {
+  flex: 1;
+  overflow: auto;
+  min-width: 0;
+  padding: 12px 16px;
+  line-height: 1.6;
+}
+.termForm p {
+  color: var(--dim);
+  margin: 5px 0;
+}
+.termForm p[role="alert"] {
+  color: var(--red);
+}
+.termFields {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.termBack {
+  float: right;
+}
+.termForm select,
+.termForm input,
+.termForm textarea {
+  background: var(--field);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  min-width: 0;
+  padding: 6px 9px;
+  font: inherit;
+  max-width: 100%;
+}
+.termFields input {
+  flex: 1;
+  min-width: 130px;
+}
+.termForm textarea,
+.termForm pre,
+.histItem {
+  font:
+    13px/1.5 Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  width: 100%;
+  text-align: left;
+}
+.termForm textarea {
+  height: 75px;
+  resize: vertical;
+}
+.termForm pre {
+  background: var(--field);
+  padding: 10px;
+  margin: 6px 0;
+  user-select: text;
+}
+.histItem {
+  justify-content: flex-start;
+  color: #87c6fd;
+  display: block;
+}
+.termConfirm {
+  border-left: 2px solid var(--gold);
+  padding: 5px 10px;
+}
+@media (max-width: 620px) {
+  .termBar button,
+  .termTabs button {
+    padding: 4px;
+  }
+  .termBody {
+    flex-direction: column;
+  }
+  .termScreen {
+    border-top: 1px solid var(--edge);
+  }
+  .termScreen.current {
+    border-top-color: var(--gold);
+  }
+}

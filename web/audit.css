@@ -1,0 +1,80 @@
+.audit {
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  font-size: 12px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  line-height: 1.65;
+}
+.audit summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.audit small {
+  color: var(--dim);
+}
+.audit summary small {
+  float: right;
+  color: var(--gold);
+}
+.audit label,
+.audit div,
+.audit button {
+  margin-top: 8px;
+  display: block;
+}
+.audit input {
+  accent-color: var(--gold);
+}
+.audit textarea,
+.audit select,
+.audit pre {
+  width: 100%;
+  background: var(--base);
+  color: var(--ink);
+  padding: 7px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 150px;
+}
+.audit textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+.audit .finding {
+  padding-left: 8px;
+  border-left: 2px solid var(--dim);
+}
+.audit .fail {
+  border-color: var(--red);
+}
+.audit .fail b {
+  color: var(--red);
+}
+.audit .pass {
+  border-color: var(--green);
+}
+.audit .pass b {
+  color: var(--green);
+}
+.workspace fieldset {
+  border: none;
+  padding: 0;
+  min-width: 0;
+}
+.workspace input:not([type="checkbox"]) {
+  background: var(--base);
+  padding: 7px 9px;
+  width: 100%;
+  margin-top: 5px;
+}
+.workspace a {
+  color: var(--gold);
+  margin: 6px;
+}
+.workspace .row {
+  display: flex;
+  flex-wrap: wrap;
+}

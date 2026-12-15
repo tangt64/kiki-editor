@@ -1,0 +1,131 @@
+package main
+
+import (
+	"bufio"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func main() {
+	tui := flag.Bool("tui", false, "keyboard editor")
+	desktop := flag.Bool("desktop", false, "native Windows editor")
+	storeKey := flag.Bool("store-key", false, "save KIKI_KEY in Windows credentials")
+	profile := flag.String("remote", "", "SSH profile name")
+	register := flag.String("register", "", "add SSH profile using alias and path")
+	writable := flag.Bool("writable", false, "allow writes for this SSH profile")
+	favorite := flag.Bool("favorite", false, "favorite SSH profile")
+	profiles := flag.Bool("profiles", false, "list SSH profiles")
+	forward := flag.Int("forward", 0, "forward loopback service port")
+	fetch := flag.String("download", "", "SFTP download relative path")
+	browse := flag.Bool("browse", false, "SFTP list workspace")
+	gui := flag.Bool("gui", false, "browser interface")
+	tests := flag.Bool("test-go", false, "enable manual go test . for trusted projects")
+	toolsEnabled := flag.Bool("tools", false, "enable trusted workspace builds and language servers")
+	flag.Parse()
+	if *storeKey {
+		if err := desktopKey(true); err != nil {
+			fmt.Println(err)
+		}
+		return
+	}
+	if *profiles || *register != "" || *profile != "" {
+		if err := remote(*profile, *register, *profiles, *favorite, *writable, *browse, *fetch, *forward, *toolsEnabled, *tui, *desktop, flag.Args()); err != nil {
+			fmt.Println(err)
+		}
+		return
+	}
+	if *desktop || (flag.NArg() == 0 && strings.EqualFold(filepath.Base(os.Args[0]), "kiki-desktop.exe")) {
+		_ = desktopKey(false)
+		if err := runDesktop(flag.Arg(0), *toolsEnabled); err != nil {
+			fmt.Println(err)
+		}
+		return
+	}
+	if flag.NArg() != 1 {
+		fmt.Println("kiki [-gui] [-test-go] [-tools] FILE_OR_FOLDER")
+		return
+	}
+	path, e := filepath.EvalSymlinks(flag.Arg(0))
+	if e != nil {
+		panic(e)
+	}
+	if *gui {
+		serve(path, *tests, *toolsEnabled)
+		return
+	}
+	if *tui {
+		if e := runTUI(path, *toolsEnabled); e != nil {
+			fmt.Println(e)
+		}
+		return
+	}
+	src, e := read(path)
+	if e != nil {
+		panic(e)
+	}
+	s := &session{Name: filepath.Base(path), Base: src, path: path, generate: model}
+
+	in := bufio.NewScanner(os.Stdin)
+	in.Buffer(nil, 262144)
+	fmt.Println("KIKI  /show 원본  /edit 전체 교체 (. 한 줄로 종료)  /quit 종료\n프롬프트 입력 시 파일 전체를 KIKI_URL로 전송합니다.")
+	for {
+		if s.Pending {
+			fmt.Print("REVIEW  /approve 저장  /reject 폐기 > ")
+		} else {
+			fmt.Print("KIKI > ")
+		}
+		if !in.Scan() {
+			return
+		}
+		line := in.Text()
+		r := request{"ask", line, s.Version}
+		switch line {
+		case "/quit":
+			return
+		case "/show":
+			display("  ", s.Base)
+			continue
+		case "/approve", "/reject":
+			r.Action = line[1:]
+		case "/edit":
+			if s.Pending {
+				continue
+			}
+			var b strings.Builder
+			for {
+				if !in.Scan() {
+					return
+				}
+				if in.Text() == "." {
+					break
+				}
+				fmt.Fprintln(&b, in.Text())
+			}
+			r.Action = "edit"
+			r.Text = b.String()
+		default:
+			if strings.HasPrefix(line, "/") {
+				continue
+			}
+		}
+		if e := s.act(r); e != nil {
+			fmt.Println(e)
+			continue
+		}
+		if s.Pending {
+			display("- ", s.Base)
+			display("+ ", s.Draft)
+		} else {
+			fmt.Println("OK")
+		}
+	}
+}
+
+func display(prefix, t string) {
+	for i, line := range strings.Split(t, "\n") {
+		fmt.Printf("%s%4d %q\n", prefix, i+1, line)
+	}
+}
