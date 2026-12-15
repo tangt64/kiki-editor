@@ -15,6 +15,44 @@ Windows PowerShell에서 이 폴더로 이동한 뒤 아래 명령 중 하나를
 
 위에서부터 웹 단일 파일, 웹 폴더, 수동 Go 테스트가 가능한 웹 폴더, 줄 단위 콘솔입니다. 웹은 터미널에 표시되는 주소 전체를 브라우저에서 엽니다. 주소의 # 뒤에는 세션 접근 키가 있으므로 공유하지 마세요. index.html을 파일로 직접 열면 API에 연결되지 않습니다. 종료는 Ctrl+C입니다.
 
+## 계정 기반 공유 모드 (WEB 10)
+
+기본 로컬·SSH 모드는 그대로 사용합니다. 공유 모드는 별도 프로세스로 실행하며 루프백에만 바인딩합니다. 인터넷 공개용 서버가 아닙니다. 프로젝트 밖에서 관리자만 읽을 수 있는 폴더에 `team.accounts.json`을 준비합니다. 암호 원문은 계정 파일에 넣지 않습니다.
+
+~~~powershell
+$pw = Read-Host "새 암호 (12바이트 이상)" -AsSecureString
+([System.Net.NetworkCredential]::new("", $pw).Password) | .\kiki-web.exe -password-hash
+~~~
+
+사용자마다 위에서 출력된 고유한 해시를 Hash에 넣습니다. UTF-8 입력을 사용하세요. 해시는 [OWASP의 PBKDF2 권장 반복 횟수](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)를 적용한 PBKDF2-HMAC-SHA256 600,000회입니다.
+
+~~~json
+{
+  "Minutes": 30,
+  "Accounts": {
+    "hana": {
+      "Hash": "생성한 해시",
+      "Projects": {
+        "demo": {
+          "Root": "E:/work/hana/demo",
+          "Resource": "vm-01",
+          "Workspace": "checkout-01",
+          "Allow": ["read", "propose", "approve", "send_to_model"]
+        }
+      }
+    }
+  }
+}
+~~~
+
+~~~powershell
+.\kiki-web.exe -shared "E:\kiki-admin\team.accounts.json" -port 8190
+~~~
+
+- 출력 주소에서 계정, 암호, 프로젝트 이름으로 로그인합니다. Git 인증은 따로 관리합니다. 계정 추가·권한 수정·삭제는 관리자가 계정 파일을 편집합니다. 파일 변경 시 기존 세션 전체가 만료됩니다. 로그인 시간은 1~1440분입니다. 새로고침 시 재로그인이 필요합니다.
+- 사용자별로 별도 작업 디렉터리와 자원 ID를 지정하세요. 같은 Root를 설정하면 승인 후 파일 변경이 공유됩니다. read는 필수이며 propose는 편집·검토, approve는 최종 승인, send_to_model은 모델 전송을 허용합니다. 승인과 전송에는 propose도 필요합니다.
+- 공유 호스트에서 직접 연 경로에서는 Git 명령, 터미널, 언어 서버, 빌드와 임의 경로 열기를 차단합니다. 사용자별 설정·검토 보관본과 승인 기록은 관리자 폴더 아래 .kiki-private에 저장합니다. 승인 기록에는 사용자와 작업공간 식별자, 시각, 후보 ID, 버전, 판정과 저장 결과를 남깁니다.
+
 ## 통합 설정
 
 상단 **설정** 또는 `Ctrl+,`(macOS는 `Cmd+,`)로 엽니다. 사용자 기본값을 저장한 뒤 필요한 항목만 프로젝트에서 변경하세요. 프로젝트 설정을 초기화하면 사용자 값으로 돌아갑니다. 이전 브라우저의 표시 옵션은 자동 이전되지 않습니다.
@@ -44,7 +82,7 @@ PowerShell에서 신뢰하는 저장소의 최상위 폴더를 지정합니다. 
 2. 작업공간당 보관본 하나에 요구사항, 원본, 후보, 이전 검토·검사 근거와 결정을 기록합니다. 보관 후 블록 결정, 재작성 및 검사 결과를 갱신합니다. 승인·폐기 시 재개용 원본과 후보를 비우고 결과 이력을 남깁니다. 저장하지 않은 편집기 입력과 터미널 로그는 자동 보관하지 않습니다.
 3. 같은 경로를 같은 모드(파일 또는 폴더)로 열고 **검토 복원**을 누릅니다. 원본이 달라지면 중단합니다. 이전 결과는 기록용이며 모든 블록을 다시 검토하고 최종 저장을 승인해야 합니다.
 4. 보관본은 사용자 설정 디렉터리의 `workspaces` 폴더에 **평문**으로 저장합니다. 민감한 코드는 보관하지 마세요. 원격 세션에서는 해당 서버의 사용자 폴더를 사용합니다. 만료된 파일은 다음 보관함 접근 시 정리합니다. 즉시 제거하려면 **보관본 삭제**를 누르세요.
-5. 호스트는 `KIKI_WORKSPACE_PROVIDER`, `KIKI_WORKSPACE_USER`, `KIKI_PROJECT_ID`, `KIKI_RESOURCE_ID`, `KIKI_WORKSPACE_ID`로 작업공간을 구분할 수 있습니다. 재생성된 랩에는 새 자원 ID를 할당하세요. 현재는 보관본 분리용이며 공유 서버의 로그인과 권한 검사는 후속 범위입니다.
+5. 호스트는 `KIKI_WORKSPACE_PROVIDER`, `KIKI_WORKSPACE_USER`, `KIKI_PROJECT_ID`, `KIKI_RESOURCE_ID`, `KIKI_WORKSPACE_ID`로 작업공간을 구분할 수 있습니다. 재생성된 랩에는 새 자원 ID를 할당하세요. 공유 모드는 로그인으로 확인한 서버 측 범위를 사용합니다.
 
 ## 웹 사용법
 
@@ -226,6 +264,7 @@ npm.cmd run build
 
 ~~~powershell
 node web/terminal.test.mjs
+node web/access.test.mjs
 node web/projects.test.mjs
 node web/settings.test.mjs
 node web/review.test.mjs
@@ -248,6 +287,7 @@ Remove-Item Env:KIKI_GIT_INTEGRATION
 [개발 현황](PROGRESS.md) · [개발 원칙](AGENTS.md) · [디자인 시안](design-yellow.svg)
 
 리뷰 흐름은 [Zed](https://zed.dev/docs/ai/agent-panel), [Continue](https://docs.continue.dev/ide-extensions/edit/quick-start), [Aider](https://aider.chat/docs/git.html)를 참고했습니다.
+
 
 
 

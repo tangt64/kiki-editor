@@ -14,6 +14,9 @@ import (
 
 // The scope comes exclusively from the host. Never accept it from a client.
 func (p *project) scope() lab.Scope {
+	if p.access != nil {
+		return p.access.grant.Scope
+	}
 	root := p.root.Name()
 	if real, e := filepath.EvalSymlinks(root); e == nil {
 		root = real
@@ -39,7 +42,14 @@ func storageDir() (string, error) {
 	return dir, os.MkdirAll(dir, 0700)
 }
 func (p *project) journalPath() (string, error) {
-	dir, e := storageDir()
+	var dir string
+	var e error
+	if p.private != "" {
+		dir = filepath.Join(p.private, "workspaces")
+		e = os.MkdirAll(dir, 0700)
+	} else {
+		dir, e = storageDir()
+	}
 	scope, _ := json.Marshal(p.scope())
 	return filepath.Join(dir, fmt.Sprintf("%x.json", sha256.Sum256(scope))), e
 }

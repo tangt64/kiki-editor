@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/rand"
 	"embed"
 	"encoding/json"
@@ -69,6 +70,9 @@ func handler(p *project, host, key string) http.Handler {
 			w.Header().Set("Content-Type", kind+"; charset=utf-8")
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
 			b, _ := assets.ReadFile(name)
+			if p == nil && name == "index.html" {
+				b = bytes.Replace(b, []byte("<html "), []byte("<html data-shared "), 1)
+			}
 			w.Write(b)
 			return
 		}
@@ -82,6 +86,10 @@ func handler(p *project, host, key string) http.Handler {
 			return
 		}
 		enc := json.NewEncoder(w)
+		if p.access != nil && !p.access.permit(c) {
+			http.Error(w, "권한 없음", 403)
+			return
+		}
 		if p.ReadOnly && c.Action != "state" && c.Action != "read" && c.Action != "inspect" && c.Action != "gitDiff" {
 			http.Error(w, "읽기 전용 작업공간", 403)
 			return

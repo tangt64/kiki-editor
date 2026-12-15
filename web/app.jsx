@@ -28,18 +28,22 @@ import { Workspace } from "./workspace";
 import { Projects } from "./projects";
 import { FolderOpen, SquareTerminal } from "lucide-react";
 
-const key = location.hash.slice(1);
+import { Access, SessionButton, key, shared, can, expire } from "./access";
 async function call(Action, data = {}, signal) {
+  const token = key;
   const response = await fetch("/api", {
     method: "POST",
     headers: { "X-Kiki": key },
     body: JSON.stringify({ Action, ...data }),
     signal,
   });
+  if (response.status === 401) expire(token);
   if (!response.ok)
     throw Error(
       response.status === 403
-        ? "세션 주소가 올바르지 않습니다. 터미널에 표시된 전체 주소를 여세요."
+        ? shared
+          ? "이 작업에 필요한 권한이 없습니다."
+          : "세션 주소가 올바르지 않습니다. 터미널에 표시된 전체 주소를 여세요."
         : await response.text(),
     );
   if (!response.headers.get("Content-Type")?.includes("ndjson"))
@@ -558,6 +562,7 @@ function App() {
           파일 및 명령 검색<small>Ctrl P</small>
         </button>
         {ide.toolbar}
+        <SessionButton />
         <Icon
           label="탐색기 전환"
           onClick={() => {
@@ -945,7 +950,11 @@ function App() {
                     label="요청 전송"
                     className={prompt.trim() ? "primary" : ""}
                     disabled={
-                      locked || !!edits.length || !file || !prompt.trim()
+                      locked ||
+                      !!edits.length ||
+                      !file ||
+                      !prompt.trim() ||
+                      !can("send_to_model")
                     }
                     onClick={ask}
                   >
@@ -1196,7 +1205,8 @@ function ReviewButtons({
           </button>
           <button
             className="primary"
-            disabled={!!busy || !ide.currentReport}
+            disabled={!!busy || !ide.currentReport || !can("approve")}
+            title={!can("approve") ? "승인 권한이 필요합니다" : undefined}
             onClick={ide.reviewSave}
           >
             <Check />
@@ -1256,4 +1266,8 @@ function Stream({ data }) {
   }, [data]);
   return <Editor path={data.Path} rows={rows} follow locked />;
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(
+  <Access>
+    <App />
+  </Access>,
+);

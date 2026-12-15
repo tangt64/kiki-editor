@@ -91,6 +91,9 @@ func (p *project) settingsPath(scope string) (string, error) {
 		return "", e
 	}
 	dir := filepath.Join(filepath.Dir(path), "preferences")
+	if p.private != "" {
+		dir = filepath.Join(p.private, "preferences")
+	}
 	if scope == "user" {
 		return filepath.Join(dir, "user.json"), nil
 	}

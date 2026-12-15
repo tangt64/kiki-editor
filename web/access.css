@@ -1,0 +1,54 @@
+.accessPage {
+  height: 100dvh;
+  background: var(--base);
+  overflow: auto;
+  display: flex;
+  padding: 20px;
+}
+.accessPage form {
+  width: min(100%, 390px);
+  margin: auto;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: clamp(18px, 4vw, 30px);
+  background: var(--panel);
+  display: grid;
+  gap: 17px;
+}
+.accessPage h1 {
+  font-size: 23px;
+  margin: 4px 0 -10px;
+}
+.accessPage label {
+  display: grid;
+  gap: 6px;
+}
+.accessPage input {
+  min-width: 0;
+  border: 1px solid #484b54;
+  border-radius: 6px;
+  background: var(--base);
+  padding: 10px;
+}
+.accessPage .primary {
+  padding: 10px;
+}
+.userName {
+  max-width: 75px;
+}
+@media (max-width: 1060px) {
+  header .userName {
+    display: none;
+  }
+  html[data-shared] header .projectOpen span {
+    display: none;
+  }
+}
+@media (max-width: 490px) {
+  html[data-shared] header {
+    gap: 1px;
+  }
+  html[data-shared] header button {
+    padding: 4px;
+  }
+}

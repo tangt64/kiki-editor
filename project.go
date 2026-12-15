@@ -47,6 +47,8 @@ type snapshot struct {
 	Final, Checkpoint, Busy                                bool
 }
 type project struct {
+	private                 string
+	access                  *accessSession
 	savedDigest, savedRules string
 	savedUntil              time.Time
 	links                   map[string]*sshLink
@@ -65,6 +67,9 @@ type project struct {
 }
 
 func newProject(path string, tests bool) (*project, error) {
+	return openProject(path, tests, &project{})
+}
+func openProject(path string, tests bool, p *project) (*project, error) {
 	path, e := filepath.Abs(path)
 	if e != nil {
 		return nil, e
@@ -73,7 +78,6 @@ func newProject(path string, tests bool) (*project, error) {
 	if e != nil {
 		return nil, e
 	}
-	p := &project{}
 	p.ReadOnly = *readOnly
 	p.Remote = *remoteLabel
 	if !info.IsDir() {
@@ -145,6 +149,10 @@ func (p *project) scan() error {
 }
 
 func (p *project) git() {
+	if p.access != nil {
+		p.Git = map[string]string{}
+		return
+	}
 	run := func(args ...string) string {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
@@ -337,9 +345,21 @@ func (p *project) act(c command) error {
 		if e = p.validate(p.inputs); e != nil {
 			return e
 		}
+		if p.access != nil && !p.access.permit(c) {
+			return errors.New("승인 권한 만료")
+		}
+		outcome := "승인"
+		if c.Override {
+			outcome = "예외 승인"
+		}
+		if e = p.approvalLog(outcome + " 요청"); e != nil {
+			return errors.New("승인 기록 실패")
+		}
 		if e = commit(p.root, changes); e != nil {
+			_ = p.approvalLog("저장 실패")
 			return e
 		}
+		auditErr := p.approvalLog(outcome + " 저장 완료")
 		p.checkpoint = inverse(changes)
 		if c.Override {
 			p.record("예외 승인")
@@ -358,6 +378,9 @@ func (p *project) act(c command) error {
 		p.end(fmt.Sprintf("%d개 파일 저장 완료", len(changes)))
 		if p.Step < len(p.Plan) {
 			p.Paths = paths
+		}
+		if auditErr != nil {
+			p.Result += " · 승인 결과 기록 실패"
 		}
 		p.git()
 	default:
