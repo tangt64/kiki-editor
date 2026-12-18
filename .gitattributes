@@ -1,0 +1,8 @@
+Containerfile text eol=lf
+.containerignore text eol=lf
+podman.sh text eol=lf
+preview.sh text eol=lf
+dustbox.sh text eol=lf
+kiki-dustbox.service text eol=lf
+dustbox.nginx.conf text eol=lf
+preview.nginx.conf text eol=lf

@@ -41,7 +41,7 @@ func storageDir() (string, error) {
 	dir := filepath.Join(filepath.Dir(cfg), "workspaces")
 	return dir, os.MkdirAll(dir, 0700)
 }
-func (p *project) journalPath() (string, error) {
+func (p *project) journalPath(slot int) (string, error) {
 	var dir string
 	var e error
 	if p.private != "" {
@@ -51,6 +51,9 @@ func (p *project) journalPath() (string, error) {
 		dir, e = storageDir()
 	}
 	scope, _ := json.Marshal(p.scope())
+	if slot != 0 {
+		scope = append(scope, byte(slot))
+	}
 	return filepath.Join(dir, fmt.Sprintf("%x.json", sha256.Sum256(scope))), e
 }
 
@@ -74,7 +77,10 @@ func (j journal) digest() string {
 	return fmt.Sprintf("%x", sha256.Sum256(b))
 }
 func (p *project) readJournal() (journal, error) {
-	path, e := p.journalPath()
+	return p.readSlot(p.savedSlot)
+}
+func (p *project) readSlot(slot int) (journal, error) {
+	path, e := p.journalPath(slot)
 	if e != nil {
 		return journal{}, e
 	}
@@ -95,7 +101,7 @@ func (p *project) readJournal() (journal, error) {
 	return j, nil
 }
 func (p *project) writeJournal(j journal) error {
-	path, e := p.journalPath()
+	path, e := p.journalPath(p.savedSlot)
 	if e != nil {
 		return e
 	}
@@ -106,7 +112,7 @@ func (p *project) writeJournal(j journal) error {
 			return errors.New("API 키가 포함된 내용은 보관할 수 없습니다")
 		}
 	}
-	return writeSettings(path, j)
+	return p.savePrivate(path, j)
 }
 func (p *project) saveJournal(expires time.Time) error {
 	if len(p.Review) == 0 {
@@ -159,24 +165,34 @@ func (p *project) syncJournal(action string) {
 func (p *project) journalAction(c command) (any, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.ReadOnly || p.Busy || c.Version != p.Version {
+	if c.Slot < 0 || c.Slot > 4 || p.ReadOnly || p.Busy || c.Version != p.Version {
 		return nil, errors.New("현재 작업 상태를 새로고침하세요")
 	}
 	if c.Choice == "delete" && c.Confirmed {
-		path, e := p.journalPath()
+		path, e := p.journalPath(c.Slot)
 		if e != nil {
 			return nil, e
 		}
-		p.savedDigest = ""
+		if c.Slot == p.savedSlot {
+			p.savedDigest = ""
+		}
 		e = os.Remove(path)
 		if os.IsNotExist(e) {
 			e = nil
 		}
 		return true, e
 	}
-	j, e := p.readJournal()
+	j, e := p.readSlot(c.Slot)
 	if e != nil {
 		return nil, e
+	}
+	if c.Choice == "compare" && c.Confirmed && j.Digest != "" && c.Text == j.Digest && len(j.Changes) > 0 {
+		for _, d := range j.Changes {
+			if !p.allowed[d.Path] {
+				return nil, errors.New("대상 파일 접근 불가")
+			}
+		}
+		return exactProposals(j.Changes), nil
 	}
 	if c.Choice == "info" {
 		pending := len(j.Changes) > 0
@@ -192,11 +208,17 @@ func (p *project) journalAction(c command) (any, error) {
 		return nil, errors.New("보관본을 다시 확인하세요")
 	}
 	if c.Choice == "save" && (c.ID == 1 || c.ID == 7 || c.ID == 30) {
+		oldSlot, oldRules := p.savedSlot, p.savedRules
+		p.savedSlot = c.Slot
 		p.savedRules = ""
 		if len(c.Plan) > 0 {
 			p.savedRules = c.Plan[0]
 		}
-		return true, p.saveJournal(time.Now().Add(time.Duration(c.ID) * 24 * time.Hour))
+		err := p.saveJournal(time.Now().Add(time.Duration(c.ID) * 24 * time.Hour))
+		if err != nil {
+			p.savedSlot, p.savedRules = oldSlot, oldRules
+		}
+		return true, err
 	}
 	if c.Choice != "resume" || len(j.Changes) == 0 || len(p.Plan) > p.Step || len(p.Review) > 0 || p.terminals > 0 {
 		return nil, errors.New("기존 검토와 터미널을 먼저 종료하세요")
@@ -224,6 +246,7 @@ func (p *project) journalAction(c command) (any, error) {
 	if j.Blocked {
 		p.failed = p.candidates()
 	}
+	p.savedSlot = c.Slot
 	p.savedDigest = j.Digest
 	p.savedUntil = j.Expires
 	p.savedRules = j.Rules

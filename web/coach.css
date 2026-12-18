@@ -1,0 +1,40 @@
+dialog.coach {
+  text-align: left;
+  white-space: normal;
+  overflow: auto;
+  max-width: 94vw;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.coach strong {
+  color: var(--gold);
+}
+.coach pre {
+  background: var(--base);
+  padding: 12px;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 24vh;
+  overflow: auto;
+  user-select: text;
+}
+.coach textarea {
+  width: 100%;
+  min-height: 68px;
+  padding: 10px;
+  background: var(--field);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.coachActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.coachActions button {
+  padding: 7px 12px;
+}

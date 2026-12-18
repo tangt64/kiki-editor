@@ -23,6 +23,9 @@ func serve(path string, tests, enabled bool) {
 	defer p.root.Close()
 	defer p.closeLinks()
 	p.Tools = findTools(enabled && !p.ReadOnly)
+	serveWeb(p)
+}
+func serveWeb(p *project) {
 	l, e := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", *listenPort))
 	if e != nil {
 		log.Fatal(e)
@@ -30,7 +33,12 @@ func serve(path string, tests, enabled bool) {
 	host := l.Addr().String()
 	key := rand.Text()
 	fmt.Printf("http://%s/#%s\n", host, key)
-	server := http.Server{ReadTimeout: 10 * time.Second, Handler: handler(p, host, key)}
+	// Recovery is limited to the local browser entry point, never SSH or shared sessions.
+	var recovery *localResume
+	if !*tunnel && p.Remote == "" {
+		recovery = newResume(p, host)
+	}
+	server := http.Server{ReadTimeout: 10 * time.Second, Handler: webHandler(p, host, key, recovery)}
 	if *tunnel {
 		go waitDisconnect(&server)
 	}
@@ -40,6 +48,10 @@ func serve(path string, tests, enabled bool) {
 }
 
 func handler(p *project, host, key string) http.Handler {
+	return webHandler(p, host, key, nil)
+}
+
+func webHandler(p *project, host, key string, recovery *localResume) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Frame-Options", "DENY")
@@ -49,7 +61,15 @@ func handler(p *project, host, key string) http.Handler {
 			http.Error(w, "host", 403)
 			return
 		}
+		if recovery != nil && r.URL.Path == "/local-resume" {
+			recovery.handle(w, r, host, key)
+			return
+		}
 		if r.URL.Path == "/terminal" {
+			if p == nil || p.playOnly {
+				http.NotFound(w, r)
+				return
+			}
 			p.terminal(w, r, host, key)
 			return
 		}
@@ -71,7 +91,17 @@ func handler(p *project, host, key string) http.Handler {
 			w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
 			b, _ := assets.ReadFile(name)
 			if p == nil && name == "index.html" {
-				b = bytes.Replace(b, []byte("<html "), []byte("<html data-shared "), 1)
+				attrs := "<html data-shared "
+				if w.Header().Get("X-Kiki-Beta") == "1" {
+					attrs += "data-beta "
+				}
+				b = bytes.Replace(b, []byte("<html "), []byte(attrs), 1)
+			}
+			if recovery != nil && name == "index.html" {
+				b = bytes.Replace(b, []byte("<html "), []byte("<html data-recovery=\""+recovery.scope+"\" "), 1)
+			}
+			if p != nil && p.playOnly && name == "index.html" {
+				b = bytes.Replace(b, []byte("<html "), []byte("<html data-playground "), 1)
 			}
 			w.Write(b)
 			return
@@ -96,7 +126,35 @@ func handler(p *project, host, key string) http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		fail := func(e error) { http.Error(w, e.Error(), 409) }
+		if p.playOnly {
+			switch c.Action {
+			case "state":
+				p.mu.Lock()
+				enc.Encode(p.snapshot)
+				p.mu.Unlock()
+				return
+			case "play", "stop", "coach":
+			default:
+				http.Error(w, "playground only", 403)
+				return
+			}
+		}
 		switch c.Action {
+		case "coach":
+			answer, err := p.coach(r.Context(), c)
+			if err != nil {
+				fail(err)
+				return
+			}
+			enc.Encode(answer)
+		case "impact":
+			report, err := p.impact(c)
+			if err != nil {
+				fail(err)
+				return
+			}
+			enc.Encode(report)
+			return
 		case "journal", "repository":
 			var out any
 			var err error
@@ -122,6 +180,20 @@ func handler(p *project, host, key string) http.Handler {
 				return
 			}
 			enc.Encode(map[string]string{"HTML": html})
+		case "storage":
+			result, e := p.manageFiles(c)
+			if e != nil {
+				fail(e)
+				return
+			}
+			enc.Encode(result)
+		case "designSave", "designOpen", "designDelete", "designList":
+			result, e := p.designs(c)
+			if e != nil {
+				fail(e)
+				return
+			}
+			enc.Encode(result)
 		case "settings":
 			p.mu.Lock()
 			defer p.mu.Unlock()
@@ -208,9 +280,13 @@ func handler(p *project, host, key string) http.Handler {
 			}
 			p.mu.Unlock()
 			enc.Encode(true)
-		case "build", "run", "verify", "checktest":
+		case "build", "run", "verify", "checktest", "play":
 			w.Header().Set("Content-Type", "application/x-ndjson")
-			result, e := p.build(r.Context(), c, func(data string) error {
+			execute := p.build
+			if c.Action == "play" {
+				execute = p.play
+			}
+			result, e := execute(r.Context(), c, func(data string) error {
 				if e := enc.Encode(map[string]string{"Log": data}); e != nil {
 					return e
 				}
@@ -248,6 +324,9 @@ func handler(p *project, host, key string) http.Handler {
 			defer p.mu.Unlock()
 			switch c.Action {
 			case "state":
+				if p.Beta {
+					p.StorageUsed, _ = p.usedBytes()
+				}
 				if !p.Busy && len(p.Review) == 0 {
 					if e := p.scan(); e != nil {
 						fail(e)

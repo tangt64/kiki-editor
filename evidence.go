@@ -13,6 +13,7 @@ type executionProof struct {
 	Candidate, Path, Environment, Status string
 	CheckedAt                            time.Time
 	Tests                                map[string]string
+	Packages                             map[string]string `json:"Packages,omitempty"`
 }
 type priorEvidence struct {
 	Candidate, Verification string
@@ -22,11 +23,15 @@ type priorEvidence struct {
 
 func (p *project) resetEvidence(compare bool) {
 	if compare {
+		if p.Execution != nil {
+			p.LastExecution = p.Execution
+		}
 		if p.Audit != nil || p.Execution != nil {
 			p.Previous = &priorEvidence{p.Candidate, p.Verification, p.Audit, p.Execution}
 		}
 	} else {
 		p.Previous = nil
+		p.LastExecution = nil
 	}
 	p.auditSequence++
 	p.Audit = nil
@@ -41,6 +46,8 @@ func executionResult(c command, candidate, log string, failed bool) *executionPr
 	}
 	if c.Action == "verify" && lang == "go" {
 		started := map[string]bool{}
+		owners := map[string]string{}
+		proof.Packages = map[string]string{}
 		complete := false
 		for line := range strings.SplitSeq(log, "\n") {
 			var ev struct{ Action, Test, Package string }
@@ -48,6 +55,9 @@ func executionResult(c command, candidate, log string, failed bool) *executionPr
 				continue
 			}
 			if ev.Test == "" {
+				if ev.Action == "pass" || ev.Action == "skip" || ev.Action == "fail" {
+					proof.Packages[ev.Package] = ev.Action
+				}
 				if ev.Action == "pass" || ev.Action == "skip" {
 					complete = true
 				}
@@ -56,12 +66,23 @@ func executionResult(c command, candidate, log string, failed bool) *executionPr
 			if len(ev.Test) > 256 || !strings.HasPrefix(ev.Test, "Test") {
 				continue
 			}
+			key := ev.Package + "::" + ev.Test
 			switch ev.Action {
 			case "run":
-				started[ev.Test] = true
+				started[key] = true
 			case "pass", "fail", "skip":
-				if started[ev.Test] {
-					proof.Tests[ev.Test] = ev.Action
+				if started[key] {
+					if owner := owners[ev.Test]; owner != "" && owner != ev.Package {
+						if owner != "*" {
+							proof.Tests[owner+"::"+ev.Test] = proof.Tests[ev.Test]
+							delete(proof.Tests, ev.Test)
+						}
+						owners[ev.Test] = "*"
+						proof.Tests[key] = ev.Action
+					} else {
+						owners[ev.Test] = ev.Package
+						proof.Tests[ev.Test] = ev.Action
+					}
 				}
 			}
 		}

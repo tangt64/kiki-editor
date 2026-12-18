@@ -17,6 +17,7 @@ import (
 )
 
 type command struct {
+	Slot     int
 	Settings options
 	buildOptions
 	Lang                       string
@@ -31,9 +32,12 @@ type command struct {
 	Bases       map[string]string
 }
 type snapshot struct {
-	Preferences preferences
-	ReadOnly    bool
-	Remote      string
+	StorageLimit, StorageUsed int64
+	Beta, PreviewRun          bool
+	Generation                int
+	Preferences               preferences
+	ReadOnly                  bool
+	Remote                    string
 	ReviewState
 	FailedReview                                           bool
 	Tools                                                  toolsInfo
@@ -47,6 +51,9 @@ type snapshot struct {
 	Final, Checkpoint, Busy                                bool
 }
 type project struct {
+	intake                  *fileIntake
+	playOnly                bool
+	savedSlot               int
 	private                 string
 	access                  *accessSession
 	savedDigest, savedRules string
@@ -245,7 +252,7 @@ func (p *project) allowedAction(c command) error {
 		return errors.New("세션이 변경되었습니다. 새로고침하세요")
 	}
 	if len(p.Review) > 0 {
-		if c.Action == "reject" {
+		if c.Action == "reject" || c.Action == "revise" {
 			return nil
 		}
 		if p.Final && (slices.Contains([]string{"back", "approve"}, c.Action) || c.Action == "rewrite" && c.Choice == "repair") {
@@ -310,6 +317,10 @@ func (p *project) act(c command) error {
 		p.Plan = nil
 		p.Step = 0
 		p.end("변경을 폐기했습니다.")
+	case "revise":
+		if err := p.revise(c); err != nil {
+			return err
+		}
 	case "decide":
 		if c.Choice != "keep" && c.Choice != "exclude" {
 			return errors.New("검토 결정 오류")
@@ -359,14 +370,10 @@ func (p *project) act(c command) error {
 		if c.Override {
 			outcome = "예외 승인"
 		}
-		if e = p.approvalLog(outcome + " 요청"); e != nil {
-			return errors.New("승인 기록 실패")
+		saveErr, auditErr := p.approveFiles(changes, outcome)
+		if saveErr != nil {
+			return saveErr
 		}
-		if e = commit(p.root, changes); e != nil {
-			_ = p.approvalLog("저장 실패")
-			return e
-		}
-		auditErr := p.approvalLog(outcome + " 저장 완료")
 		p.checkpoint = inverse(changes)
 		if c.Override {
 			p.record("예외 승인")
@@ -490,8 +497,14 @@ func (p *project) generate(ctx context.Context, c command, send func(token) erro
 	if c.Action == "rewrite" {
 		p.resetEvidence(true)
 	}
+	p.Generation++
 	p.start(inputs, list, prompt, feedback)
 	p.refreshReview()
+	if c.Action == "rewrite" {
+		p.record("재작성")
+	} else {
+		p.record("생성")
+	}
 	p.Saved = nil
 	p.FailedReview = p.failed != nil && maps.Equal(p.failed, p.candidates())
 	p.Version++

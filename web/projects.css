@@ -48,6 +48,17 @@ dialog:has(.projects) {
   text-align: left;
   justify-content: flex-start;
 }
+.projects .archiveDiff {
+  background: var(--base);
+  padding: 10px;
+  max-height: 300px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.projects .archiveDiff span {
+  display: block;
+}
 .projectOpen {
   min-width: 0;
   flex-shrink: 1;

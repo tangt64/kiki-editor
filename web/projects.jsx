@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { FolderOpen, Star, GitBranch, RefreshCw } from "lucide-react";
+import { Storage } from "./storage";
 import { Workspace } from "./workspace";
 import "./projects.css";
 const labels = {
+  init: "현재 폴더에 Git 저장소 만들기",
   stage: "스테이징",
   unstage: "스테이징 해제",
   commit: "커밋",
@@ -12,17 +14,33 @@ const labels = {
   origin: "origin 등록",
   open: "열기",
   clone: "복제 후 열기",
+  compare: "보관 코드 비교",
   save: "검토 보관",
   resume: "검토 복원",
   delete: "보관본 삭제",
 };
-export function Projects({ s, call, dirty, refresh, close, rules, setRules }) {
+export function Projects({
+  s,
+  call,
+  dirty,
+  refresh,
+  close,
+  rules,
+  setRules,
+  review,
+  storage,
+}) {
   const pending = !!s.Review?.length,
     local =
       s.Tools.Enabled && !s.Remote && !pending && !(s.Plan?.length > s.Step);
-  const [tab, select] = useState(local ? 0 : 3),
+  const [tick, bump] = useState(0);
+  const [tab, select] = useState(
+      storage ? 4 : local ? 0 : s.Beta && !pending ? 4 : 3,
+    ),
     [r, repo] = useState(null),
     [j, journal] = useState(null),
+    [slot, choose] = useState(0),
+    [comparison, compare] = useState(null),
     [msg, note] = useState(""),
     [error, fail] = useState(""),
     [busy, wait] = useState(false),
@@ -34,37 +52,47 @@ export function Projects({ s, call, dirty, refresh, close, rules, setRules }) {
     [days, keep] = useState(7);
   const api = (Choice, data = {}) =>
     call(
-      ["save", "delete", "resume", "archive"].includes(Choice)
+      ["save", "delete", "resume", "archive", "compare"].includes(Choice)
         ? "journal"
         : "repository",
       {
         Choice: Choice === "archive" ? "info" : Choice,
         Version: s.Version,
         Confirmed: true,
+        Slot: slot,
         ...data,
       },
     );
   async function reload() {
     fail("");
     try {
-      if (tab === 3) journal(await api("archive"));
-      else if (local && tab !== 1) repo(await api("info"));
+      if (tab === 4) {
+        bump((n) => n + 1);
+        return;
+      }
+      if (tab === 3) {
+        compare(null);
+        journal(null);
+        journal(await api("archive"));
+      } else if (local && tab !== 1) repo(await api("info"));
     } catch (e) {
       fail(e.message);
     }
   }
   useEffect(() => {
     reload();
-  }, [tab, s.Version]);
+  }, [tab, s.Version, slot]);
   async function run(action, file = "", text = "") {
-    const archive = ["save", "delete", "resume"].includes(action);
+    const archive = ["save", "delete", "resume", "compare"].includes(action);
     const opening = action === "open" || action === "clone";
     const detail = archive
-      ? action === "save"
-        ? "원본·후보·요구사항과 검사 근거를 이 컴퓨터에 평문으로 보관합니다. 기존 보관본을 교체합니다."
-        : action === "resume"
-          ? "기존 검사와 결정은 기록으로만 남고 블록을 다시 검토합니다."
-          : "이 작업공간의 보관본을 삭제합니다."
+      ? action === "compare"
+        ? "보관된 원본과 후보를 화면에 표시합니다."
+        : action === "save"
+          ? "원본·후보·요구사항과 검사 근거를 이 컴퓨터에 평문으로 보관합니다. 선택한 칸의 보관본을 교체합니다."
+          : action === "resume"
+            ? "기존 검사와 결정은 기록으로만 남고 블록을 다시 검토합니다."
+            : "선택한 칸의 보관본을 삭제합니다."
       : [
           file,
           text,
@@ -96,6 +124,10 @@ export function Projects({ s, call, dirty, refresh, close, rules, setRules }) {
         ID: days,
         Plan: action === "save" ? [rules] : [],
       });
+      if (action === "compare") {
+        compare(v);
+        return;
+      }
       if (opening) {
         setLastURL(v.URL);
         window.open(v.URL, "_blank", "noopener,noreferrer");
@@ -145,7 +177,7 @@ export function Projects({ s, call, dirty, refresh, close, rules, setRules }) {
   return (
     <section className="projects">
       <div className="projectTabs">
-        {["로컬", "SSH", "Git", "검토 보관함"].map((name, i) => (
+        {["로컬", "SSH", "Git", "검토 보관함", "파일 저장소"].map((name, i) => (
           <button
             key={i}
             disabled={busy}
@@ -166,7 +198,33 @@ export function Projects({ s, call, dirty, refresh, close, rules, setRules }) {
       {dirty && (
         <p className="yellow">직접 편집한 내용을 먼저 검토하거나 폐기하세요.</p>
       )}
-      {tab !== 3 && !local ? (
+      {tab === 4 ? (
+        pending || s.Busy || s.Plan?.length > s.Step || s.Remote ? (
+          <p>
+            검토와 진행 중인 작업을 마친 뒤 로컬 또는 베타 작업공간에서 열어
+            주세요.
+          </p>
+        ) : (
+          <Storage
+            {...{ s, call, dirty, refresh, close, review, local, tick }}
+            git={() => select(2)}
+            openFolder={async (dir) => {
+              try {
+                const root = await api("info");
+                const sep = root.Path.includes("\\") ? "\\" : "/";
+                await run(
+                  "open",
+                  root.Path.replace(/[\\/]$/, "") +
+                    sep +
+                    dir.split("/").join(sep),
+                );
+              } catch (e) {
+                fail(e.message);
+              }
+            }}
+          />
+        )
+      ) : tab !== 3 && !local ? (
         <p>
           로컬 -tools 세션에서 검토와 작업 계획을 마친 뒤 사용할 수 있습니다.
         </p>
@@ -251,7 +309,9 @@ export function Projects({ s, call, dirty, refresh, close, rules, setRules }) {
         r &&
         (!r.Root ? (
           <p>
-            로컬 탭에서 Git 저장소의 최상위 폴더를 열고 도구 실행을 허용하세요.
+            로컬 탭에서 Git 저장소의 최상위 폴더를 열거나 현재 폴더에서
+            시작하세요.
+            {button("init")}
           </p>
         ) : (
           <>
@@ -330,7 +390,23 @@ export function Projects({ s, call, dirty, refresh, close, rules, setRules }) {
       {tab === 3 && (
         <>
           <small>
-            작업공간별 보관본 1개 · 승인 전 원본을 변경하지 않습니다.
+            마지막으로 보관하거나 복원한 칸만 현재 검토와 동기화됩니다.
+            <select
+              aria-label="검토 보관 위치"
+              disabled={busy || (!j && !error)}
+              value={slot}
+              onChange={(e) => {
+                journal(null);
+                compare(null);
+                choose(+e.target.value);
+              }}
+            >
+              {[0, 1, 2, 3, 4].map((n) => (
+                <option key={n} value={n}>
+                  보관함 {n + 1}
+                </option>
+              ))}
+            </select>
           </small>
           {pending && (
             <div className="projectLine">
@@ -360,14 +436,37 @@ export function Projects({ s, call, dirty, refresh, close, rules, setRules }) {
               <small>{new Date(j.Expires).toLocaleString()}까지 보관</small>
               <p>{j.Prompt || "직접 편집"}</p>
               <p>{j.Rules || j.Audit?.Requirements?.join("\n")}</p>
+              {j.Feedback && <p>재작성 요청 · {j.Feedback}</p>}
+              {j.Candidate && <small>후보 {j.Candidate.slice(0, 8)}</small>}
               {j.Conflict && (
                 <p role="alert">원본 변경 감지 · 복원을 중단했습니다.</p>
               )}
               <div className="projectLine">
                 {j.Pending &&
                   button("resume", "", "", dirty || pending || j.Conflict)}
+                {j.Pending && button("compare")}
                 {button("delete")}
               </div>
+              {comparison?.map((d) => (
+                <details key={d.Path} open>
+                  <summary>{d.Path}</summary>
+                  {d.Blocks.map((b) => (
+                    <pre className="archiveDiff" key={b.ID}>
+                      <small>원본 {b.At + 1}행</small>
+                      {b.Old?.map((line, i) => (
+                        <span className="red" key={"d" + i}>
+                          − {line}
+                        </span>
+                      ))}
+                      {b.New?.map((line, i) => (
+                        <span className="green" key={"a" + i}>
+                          + {line}
+                        </span>
+                      ))}
+                    </pre>
+                  ))}
+                </details>
+              ))}
               <h4>이전 검사와 검토 기록</h4>
               <small>{j.Verification || "실행 검사 기록 없음"}</small>
               {j.Audit?.Checks?.map((x, i) => (
@@ -375,7 +474,7 @@ export function Projects({ s, call, dirty, refresh, close, rules, setRules }) {
                   {x.Status} · {x.Evidence}
                 </p>
               ))}
-              {j.History?.slice(-10)
+              {j.History?.slice(-100)
                 .reverse()
                 .map((x, i) => (
                   <small key={i}>

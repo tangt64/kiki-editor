@@ -1,0 +1,235 @@
+.maker {
+  display: grid;
+  grid-template-columns: minmax(240px, 25%) minmax(320px, 34%) minmax(
+      270px,
+      1fr
+    );
+  min-height: 0;
+  flex: 1;
+  background: var(--base);
+  overflow: auto;
+}
+.maker > div {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  border-right: 1px solid var(--edge);
+}
+.maker .mkEdit {
+  background: var(--panel);
+}
+.maker strong {
+  font-size: 14px;
+}
+.mkRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.mkRow button,
+.maker .btn,
+.maker .primary {
+  padding: 7px 10px;
+}
+.maker [aria-pressed="true"] {
+  color: var(--gold);
+  background: #ffd34e16;
+  border-radius: 5px;
+}
+.maker input,
+.maker select,
+.maker textarea {
+  min-width: 0;
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: 8px;
+  font: inherit;
+}
+.maker input[type="color"] {
+  width: 100%;
+  height: 35px;
+  padding: 3px;
+}
+.maker input[type="range"] {
+  width: 100%;
+  accent-color: var(--gold);
+}
+.maker fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.maker label {
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.mkList {
+  min-height: 128px;
+  max-height: 290px;
+  overflow: auto;
+}
+.mkList .mkRow {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.mkList .grow {
+  text-align: left;
+}
+.mkActive {
+  background: #ffd34e1c;
+  box-shadow: inset 2px 0 var(--gold);
+}
+.mkVar {
+  padding: 9px 14px;
+  font: 14px monospace;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+}
+.mkVar strong {
+  color: var(--green);
+}
+.mkDebug,
+.mkWindow,
+.mkRequest,
+.mkAI {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.mkAI {
+  margin-top: auto;
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+}
+.mkAI strong {
+  color: var(--gold);
+}
+.mkAI textarea,
+.mkRequest textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+.maker pre {
+  margin: 0;
+  font:
+    13px/1.65 Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 200px;
+  padding: 8px;
+  background: var(--panel);
+  border-radius: 6px;
+}
+.mkSource pre {
+  flex: 1;
+  max-height: none;
+  background: none;
+  padding: 0;
+  min-height: 200px;
+  user-select: text;
+}
+.mkSource pre div {
+  padding-left: 42px;
+  position: relative;
+}
+.mkSource pre span {
+  position: absolute;
+  left: 4px;
+  width: 25px;
+  text-align: right;
+  color: var(--dim);
+  user-select: none;
+}
+.maker small,
+.maker p {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.mkWindow {
+  background: #17191d;
+  border: 1px solid #41454d;
+  border-radius: 10px;
+  padding: 15px;
+  color: white;
+}
+.mkGrid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  margin: 14px 0;
+  border: 1px solid var(--edge);
+}
+.mkGrid button {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  padding: 0;
+  font-size: 16px;
+}
+.mkGame .mkRow {
+  flex-wrap: wrap;
+}
+@media (max-width: 940px) {
+  .maker {
+    grid-template-columns: 1fr 1fr;
+  }
+  .maker > div {
+    overflow: visible;
+    min-height: auto;
+  }
+  .maker .mkSource {
+    grid-column: 1/-1;
+    height: 380px;
+    overflow: auto;
+  }
+}
+@media (max-width: 610px) {
+  .maker {
+    display: block;
+  }
+  .maker > div {
+    min-height: initial;
+  }
+  .maker + .studioBottom {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    flex-shrink: 0;
+  }
+  .maker + .studioBottom [role="status"] {
+    grid-column: 1/-1;
+    grid-row: 1;
+    font-size: 11px;
+    word-break: keep-all;
+  }
+  .maker + .studioBottom select {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .maker + .studioBottom button {
+    justify-content: center;
+    min-height: 32px;
+  }
+  .studioBottom {
+    max-height: 26vh;
+    overflow: auto;
+  }
+  .studioTop {
+    max-height: 24vh;
+    overflow: auto;
+  }
+}

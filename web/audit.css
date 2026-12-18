@@ -6,6 +6,13 @@
   margin-bottom: 14px;
   line-height: 1.65;
 }
+.audit section {
+  overflow-wrap: anywhere;
+}
+.audit section details {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--edge);
+}
 .audit summary {
   cursor: pointer;
   font-weight: 600;

@@ -160,7 +160,7 @@ func (p *project) saveSettings(c command) error {
 	if e = os.MkdirAll(filepath.Dir(path), 0700); e != nil {
 		return e
 	}
-	if e = writeSettings(path, c.Settings); e != nil {
+	if e = p.savePrivate(path, c.Settings); e != nil {
 		return e
 	}
 	p.loadSettings()

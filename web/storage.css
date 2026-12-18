@@ -1,0 +1,115 @@
+.fileShelf {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.fileShelf .spaceSummary,
+.fileActions,
+.fileShelf nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fileShelf .spaceSummary {
+  padding: 15px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--base);
+  gap: 16px;
+}
+.spaceSummary > div {
+  display: grid;
+  gap: 5px;
+  flex: 1;
+}
+.spaceSummary > div:first-child {
+  flex: 2;
+  min-width: 140px;
+}
+.spaceSummary strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.spaceSummary small,
+.fileShelf > small,
+.storageRow small {
+  font-size: 12px;
+  opacity: 0.82;
+}
+.spaceSummary progress {
+  height: 5px;
+  width: 100%;
+  accent-color: var(--gold);
+}
+.fileShelf nav {
+  gap: 0;
+}
+.fileShelf nav button {
+  max-width: 100%;
+  white-space: normal;
+  word-break: break-word;
+}
+.fileShelf nav button:last-child {
+  color: var(--gold);
+}
+.fileShelf nav svg {
+  width: 13px;
+}
+.storageRows,
+.storageDraft pre {
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  overflow: auto;
+  max-height: min(38dvh, 340px);
+  background: var(--base);
+}
+.storageRows > p {
+  text-align: center;
+  padding: 28px;
+}
+.storageRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 10px;
+  padding: 6px;
+  align-items: center;
+}
+.storageRow + .storageRow {
+  border-top: 1px solid var(--edge);
+}
+.storageRow .storageName {
+  justify-content: flex-start;
+  text-align: left;
+  min-width: 0;
+  overflow: hidden;
+}
+.storageName span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.storageName svg {
+  flex-shrink: 0;
+}
+.storageDraft pre {
+  padding: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .fileActions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .spaceSummary > div:nth-child(2) {
+    min-width: max-content;
+  }
+  .spaceSummary {
+    font-size: 12px;
+  }
+  .fileShelf .spaceSummary {
+    gap: 9px;
+  }
+}

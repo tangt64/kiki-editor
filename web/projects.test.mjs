@@ -59,6 +59,10 @@ try {
   await click("프로젝트 및 Git");
   await click("검토 보관");
   await b("보관본 삭제").waitFor();
+  await click("보관 코드 비교");
+  await page.locator(".projects pre").filter({ hasText: "reviewed" }).waitFor();
+  await page.getByLabel("검토 보관 위치").selectOption("1");
+  await page.getByText("보관된 검토가 없습니다.").waitFor();
   await start();
   await click("프로젝트 및 Git");
   await click("검토 보관함");
@@ -92,7 +96,7 @@ try {
   await page.screenshot({ path: ".cache/projects-mobile.png" });
   assert.ok(
     await page
-      .locator("dialog")
+      .locator("dialog[open]")
       .evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
   );
   await click("로컬");

@@ -62,7 +62,7 @@ const parsers = [
   "sql",
 ];
 const empty = [];
-function candidate(d, final) {
+export function candidate(d, final) {
   return diffRows(d.Base, d.Blocks, true)
     .filter((r) => r.type !== "del")
     .map((r) => r.value)
@@ -71,7 +71,16 @@ function candidate(d, final) {
 }
 function parseLog(log, files, active) {
   const results = [];
-  for (const line of log.split("\n")) {
+  for (let line of log.split("\n")) {
+    if (line.startsWith("{")) {
+      try {
+        const event = JSON.parse(line);
+        if (typeof event.Output !== "string") continue;
+        line = event.Output.trimEnd();
+      } catch {
+        continue;
+      }
+    }
     let m = line.match(
       /(?:^|\s)([^\s:()]+?)(?::|\()(\d+)(?:[:,](\d+))?\)?\s*:\s*(.+)$/,
     );
@@ -79,7 +88,18 @@ function parseLog(log, files, active) {
     if (!m) m = line.match(/^(.+?\.(?:js|ts|py)):(\d+)()()$/);
     if (!m) continue;
     const raw = m[1].replaceAll("\\", "/");
-    const path = files.find((f) => raw === f || raw.endsWith("/" + f));
+    const relative = raw.replace(/^\.\//, "").replace(/^\/work\//, "");
+    const matches = files.filter(
+      (f) =>
+        f === relative ||
+        relative.endsWith("/" + f) ||
+        f.endsWith("/" + relative),
+    );
+    const path = files.includes(relative)
+      ? relative
+      : matches.length === 1
+        ? matches[0]
+        : null;
     if (path)
       results.push({
         Path: path,
@@ -254,7 +274,9 @@ export function useIDE({
   const currentBuild =
     !!build &&
     (pending
-      ? build.content === content
+      ? build.content === content &&
+        build.candidate === s.Candidate &&
+        (!build.checkedAt || s.Execution?.CheckedAt === build.checkedAt)
       : build.version === v && build.docs === docs);
   const buildProblems = currentBuild ? parseLog(build.Log, s.Files, file) : [];
   const hasFailure =
@@ -271,7 +293,7 @@ export function useIDE({
     panel("");
     O(null);
     await open(item.Path);
-    goTo({ ...item });
+    goTo({ ...item, candidate: s.Candidate });
   };
   async function lsp(Choice, pos, text) {
     if (!hasLsp || locked) return;
@@ -357,7 +379,8 @@ export function useIDE({
     panel("build");
     E("");
     let Log = "";
-    result({ Log, version, docs, content });
+    const metadata = { version, docs, content, candidate: s.Candidate };
+    result({ Log, ...metadata });
     try {
       const response = await call(job, {
         ...config,
@@ -371,12 +394,27 @@ export function useIDE({
         Version: v,
         progress: (event) => {
           Log += event.Log;
-          result({ Log, version, docs, content });
+          result({ Log, ...metadata });
         },
       });
-      result({ ...response, version, docs, content });
+      result({ ...response, ...metadata });
+      if (job === "verify" && pending) {
+        const next = await call("state");
+        result({
+          ...response,
+          ...metadata,
+          checkedAt: next.Execution?.CheckedAt,
+        });
+        state((old) =>
+          old.Version === version &&
+          next.Version === version &&
+          old.Candidate === next.Candidate
+            ? next
+            : old,
+        );
+      }
     } catch (e) {
-      result({ Log: Log + e.message, version, docs, content, OK: false });
+      result({ Log: Log + e.message, ...metadata, OK: false });
     } finally {
       B("");
     }
@@ -578,7 +616,7 @@ export function useIDE({
       ) : (
         <pre ref={log}>
           {build?.Log?.split("\n").map((line, i) => {
-            const match = parseLog(line, s.Files, file)[0];
+            const match = currentBuild && parseLog(line, s.Files, file)[0];
             return match ? (
               <button className="logline" key={i} onClick={() => action(match)}>
                 {line}
@@ -802,6 +840,22 @@ export function useIDE({
     panel,
     action,
     parseLog,
+    rememberVerification(response, checkedAt) {
+      result({
+        ...response,
+        checkedAt,
+        version: v,
+        docs,
+        content,
+        candidate: s.Candidate,
+      });
+    },
+    failures:
+      currentBuild &&
+      build.OK === false &&
+      s?.Execution?.Candidate === s?.Candidate
+        ? buildProblems.filter((i) => i.Severity === "error")
+        : [],
     status,
     toolsBar,
     consolePane,
@@ -815,7 +869,7 @@ export function useIDE({
       lang,
       settings,
       issues: problems,
-      loc: loc?.Path === file ? loc : null,
+      loc: loc?.Path === file && loc.candidate === s?.Candidate ? loc : null,
       lsp: hasLsp && !locked ? lsp : null,
       format: () => formatFiles([file]),
     },

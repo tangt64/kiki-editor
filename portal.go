@@ -244,7 +244,7 @@ func (s *accessSession) portalLog(snap snapshot, outcome string) error {
 }
 
 func (g *gateway) portalTerminal(w http.ResponseWriter, r *http.Request) {
-	if r.Header.Get("Origin") != "http://"+g.host {
+	if r.Header.Get("Origin") != g.origin {
 		http.Error(w, "denied", 403)
 		return
 	}

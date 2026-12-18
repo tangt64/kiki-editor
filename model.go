@@ -15,6 +15,7 @@ import (
 )
 
 type packet struct {
+	Error json.RawMessage `json:"error"`
 	Usage struct {
 		Total int `json:"total_tokens"`
 	} `json:"usage"`
@@ -23,6 +24,9 @@ type packet struct {
 		Finish         string `json:"finish_reason"`
 	}
 }
+
+func (p packet) invalid() bool { return len(p.Error) > 0 && string(p.Error) != "null" }
+
 type update func(string) error
 
 func model(src, prompt string) (string, error) {
@@ -66,11 +70,12 @@ func modelRequest(ctx context.Context, src, prompt string, emit update, system, 
 	if res.StatusCode != 200 {
 		return "", fmt.Errorf("모델 서버 HTTP %d", res.StatusCode)
 	}
-	reader := io.LimitReader(res.Body, 8<<20)
+	reader := &io.LimitedReader{R: res.Body, N: (8 << 20) + 1}
 	incomplete := errors.New("불완전한 모델 응답입니다. 다시 시도하세요")
 	if !stream || strings.Contains(res.Header.Get("Content-Type"), "application/json") {
 		var data packet
-		if json.NewDecoder(reader).Decode(&data) != nil || len(data.Choices) == 0 || data.Choices[0].Finish != "stop" {
+		dec := json.NewDecoder(reader)
+		if dec.Decode(&data) != nil || dec.Decode(new(any)) != io.EOF || reader.N == 0 || data.invalid() || len(data.Choices) != 1 || data.Choices[0].Finish != "stop" {
 			return "", incomplete
 		}
 		if usage != nil {
@@ -95,7 +100,7 @@ func modelRequest(ctx context.Context, src, prompt string, emit update, system, 
 			return output.String(), nil
 		}
 		var data packet
-		if json.Unmarshal([]byte(line), &data) != nil {
+		if json.Unmarshal([]byte(line), &data) != nil || data.invalid() || len(data.Choices) > 1 {
 			return "", incomplete
 		}
 		if len(data.Choices) == 0 {

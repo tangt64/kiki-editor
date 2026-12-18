@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 const dir = mkdtempSync(resolve(".cache/proof-"));
@@ -16,6 +16,11 @@ writeFileSync(
   'package main\nimport "testing"\nfunc TestValue(t *testing.T){if value()!=2{t.Fatal("mismatch")}}\n',
 );
 writeFileSync(resolve(dir, "go.mod"), "module example.org/demo\n\ngo 1.23\n");
+mkdirSync(resolve(dir, "extra"));
+writeFileSync(
+  resolve(dir, "extra/extra_test.go"),
+  'package extra\nimport "testing"\nfunc TestOther(t *testing.T){}\n',
+);
 let generations = 0;
 const mock = createServer(async (req, res) => {
   let body = "";
@@ -62,25 +67,85 @@ try {
   await page.locator(".audit summary").click();
   await page.getByLabel("검토 요구사항").fill("값 2 반환 [TestValue]");
   await click("요청 전송");
+  await click("Go 변경 영향 분석");
+  await page.getByText(/패키지 2개 · 분석 제외 0개/).waitFor();
   await page.getByLabel("반복 검증 환경").selectOption("wsl");
   await page.locator(".audit input[type=checkbox]").check();
   await page.getByText(/AI가 충족으로 판단했지만/).waitFor({ timeout: 100000 });
-  await click("재작성");
-  await page
-    .getByPlaceholder("수정할 부분을 알려주세요")
-    .fill("테스트를 확인하고 2로 변경");
-  await click("재작성 요청");
+  await page.getByText("패키지별 검사 2개").waitFor();
+  const interactive = process.argv.includes("--interactive");
+  const manual = process.argv.includes("--manual-retest");
+  if (interactive) {
+    const failure = page.getByRole("button", {
+      name: /실패 위치 · app_test\.go:3/,
+    });
+    await failure.click();
+    await page.locator(".tabs .active button[title='app_test.go']").waitFor();
+    await page
+      .locator(".workbench .cm-activeLine")
+      .filter({ hasText: "TestValue" })
+      .waitFor();
+    await page.locator(".tabs button[title='app.go']").click();
+    if (manual) await page.getByLabel("반복 검증 환경").selectOption("");
+    await click("포함");
+    await click("최종 확인");
+    await click("후보 직접 수정");
+    const editor = page.locator("dialog.revision .cm-content");
+    assert.match(await editor.innerText(), /return 1/);
+    await editor.fill(code(2));
+    await click("새 후보 검토");
+    await page.getByRole("button", { name: "포함", exact: true }).waitFor();
+    assert.equal(await failure.count(), 0);
+    assert.equal(generations, 1);
+    if (manual) {
+      await page.getByText("현재 · 검증 전", { exact: true }).waitFor();
+      await page
+        .getByRole("button", { name: "AI 검토 요청", exact: true })
+        .waitFor();
+      await click("격리 검증");
+      await page.locator("dialog[open] select").first().selectOption("wsl");
+      await click("격리 검증 시작");
+    }
+  } else {
+    await click("재작성");
+    await page
+      .getByPlaceholder("수정할 부분을 알려주세요")
+      .fill("테스트를 확인하고 2로 변경");
+    await click("재작성 요청");
+  }
   await page
     .getByText("실행 · 실패 → 통과", { exact: true })
     .waitFor({ timeout: 100000 });
-  await page.screenshot({ path: ".cache/evidence.png" });
-  assert.equal(readFileSync(src, "utf8"), code(0));
-  assert.deepEqual(errors, []);
-  await click("폐기");
-  assert.equal(readFileSync(src, "utf8"), code(0));
-  console.log(
-    "PASS named Go test, AI disagreement, rewrite comparison and unchanged original",
-  );
+  if (interactive) {
+    await page
+      .locator(".attempts")
+      .getByText("TestValue · 실패 → 통과", { exact: true })
+      .waitFor();
+    await page.screenshot({
+      path: manual ? ".cache/manual-retest.png" : ".cache/interactive.png",
+    });
+    assert.equal(readFileSync(src, "utf8"), code(0));
+    await click("포함");
+    await click("최종 확인");
+    await click("승인 후 저장");
+    await page
+      .getByRole("button", { name: "승인 후 저장", exact: true })
+      .waitFor({ state: "hidden" });
+    assert.equal(readFileSync(src, "utf8").trim(), code(2).trim());
+    assert.deepEqual(errors, []);
+    console.log(
+      "PASS failure navigation, direct revision, isolated retest, fresh decisions and save",
+    );
+  } else {
+    await page.screenshot({ path: ".cache/evidence.png" });
+    assert.equal(readFileSync(src, "utf8"), code(0));
+    assert.deepEqual(errors, []);
+    await click("폐기");
+    assert.equal(readFileSync(src, "utf8"), code(0));
+    console.log(
+      "PASS named Go test, AI disagreement, rewrite comparison and unchanged original",
+    );
+  }
 } catch (e) {
   console.error((await page.locator(".audit").innerText()).slice(-660));
   throw e;

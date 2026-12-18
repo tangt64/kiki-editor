@@ -258,3 +258,32 @@ func TestWSLIsolation(t *testing.T) {
 		t.Fatal(res, e)
 	}
 }
+
+func TestWSLNativeCompilers(t *testing.T) {
+	if os.Getenv("KIKI_WSL") == "" || os.Getenv("KIKI_NATIVE_TESTS") != "1" {
+		t.Skip("requires WSL with GCC and G++")
+	}
+	for _, file := range []string{"demo.c", "demo.cpp"} {
+		t.Run(file, func(t *testing.T) {
+			p := devProject(t)
+			original := "int main(void){ return missing; }\n"
+			if err := p.root.WriteFile(file, []byte(original), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := p.scan(); err != nil {
+				t.Fatal(err)
+			}
+			if err := p.act(command{Action: "edit", Changes: []change{{file, original, "int main(void){ return 0; }\n"}}}); err != nil {
+				t.Fatal(err)
+			}
+			c := command{Action: "verify", Version: p.Version, Path: file, Confirmed: true, buildOptions: buildOptions{Environment: "wsl"}}
+			r, err := p.build(t.Context(), c, func(string) error { return nil })
+			if err != nil || !r.OK {
+				t.Fatal(err, r.Log)
+			}
+			if got, err := p.read(file); err != nil || got != original {
+				t.Fatal("candidate escaped sandbox")
+			}
+		})
+	}
+}

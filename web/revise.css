@@ -1,0 +1,58 @@
+.workbench [data-located] .cm-content[contenteditable="false"] .cm-activeLine {
+  box-shadow: inset 2px 0 var(--gold);
+}
+dialog.revision {
+  width: min(94vw, 1040px);
+  height: 84dvh;
+  padding: 0;
+  background: var(--base);
+}
+dialog.revision[open] {
+  display: flex;
+  flex-direction: column;
+}
+.revBar,
+.revNote {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--edge);
+  background: var(--panel);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.revBar strong {
+  color: var(--gold);
+}
+.revBar small,
+.revNote:not(.red) {
+  color: var(--dim);
+  font-size: 12px;
+}
+.revBar .primary {
+  padding: 8px 12px;
+}
+.attempts {
+  border-left: 2px solid var(--gold);
+  padding: 9px 12px;
+  display: grid;
+  gap: 7px;
+  background: var(--base);
+  overflow-wrap: anywhere;
+}
+.attempts button {
+  white-space: normal;
+  text-align: left;
+}
+.attempts strong {
+  color: var(--ink);
+}
+@media (max-width: 600px) {
+  .revBar small {
+    flex-basis: 100%;
+  }
+  .revBar,
+  .revNote {
+    padding: 8px;
+  }
+}

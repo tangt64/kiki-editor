@@ -3,7 +3,7 @@ import React from "react";
 const verdict = { pass: "충족", fail: "미충족", unknown: "미확인" };
 const tests = { pass: "통과", fail: "실패", skip: "건너뜀" };
 function linked(rule, run) {
-  const name = rule.match(/\[(Test[\w/.-]+)\]/u)?.[1];
+  const name = rule.match(/\[((?:[\w./-]+::)?Test[\w/.-]+)\]/u)?.[1];
   return name ? { name, status: run?.Tests?.[name] } : {};
 }
 export function Evidence({ s, text, ide }) {
@@ -37,7 +37,14 @@ export function Evidence({ s, text, ide }) {
         <small>실행 미확인 {unchecked}개</small>
       </div>
       <small>
+        AI 미확인{" "}
+        {rows.filter((x) => !x.check || x.check.Status === "unknown").length}개
+        · 테스트 실패 {rows.filter((x) => x.test.status === "fail").length}개
+      </small>
+      <br />
+      <small>
         요구사항 끝에 [TestName]을 적으면 격리된 Go 테스트 결과를 연결합니다.
+        이름이 겹치면 [패키지경로::TestName]을 사용하세요.
       </small>
       {audit && !exact && (
         <p className="yellow">요구사항 변경 · 다시 검토하세요</p>
@@ -47,7 +54,7 @@ export function Evidence({ s, text, ide }) {
           AI가 충족으로 판단했지만 테스트가 실패한 항목 {gap}개
         </p>
       )}
-      {audit?.Blocked && (
+      {exact && audit?.Blocked && (
         <button className="btn" onClick={ide.fix}>
           검토 근거로 수정 요청
         </button>
@@ -103,6 +110,23 @@ export function Evidence({ s, text, ide }) {
           이전 후보 {prior.Candidate.slice(0, 8)} ·{" "}
           {prior.Verification || "실행 미확인"}
         </p>
+      )}
+      {run?.Packages && (
+        <details>
+          <summary>패키지별 검사 {Object.keys(run.Packages).length}개</summary>
+          {Object.entries(run.Packages).map(([name, status]) => (
+            <div key={name}>
+              {name} · {tests[status]}
+            </div>
+          ))}
+          {Object.entries(run.Tests)
+            .filter(([k]) => k.includes("::"))
+            .map(([k, v]) => (
+              <div key={k}>
+                [{k}] · {tests[v]}
+              </div>
+            ))}
+        </details>
       )}
       {run && (
         <p className="dim">

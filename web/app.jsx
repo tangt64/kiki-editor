@@ -18,6 +18,14 @@ import {
   RefreshCw,
   Paperclip,
 } from "lucide-react";
+import { Playground, Standalone, sendToBook } from "./playground";
+import { readDraft, writeDraft } from "./local-session";
+import { Revision } from "./revise";
+import { Coach } from "./coach";
+import { FlaskConical } from "lucide-react";
+import { Studio } from "./studio";
+import { Preview } from "./preview";
+import { PanelsTopLeft } from "lucide-react";
 import { Editor, ext, lines, diffRows } from "./editor";
 import { useIDE } from "./ide";
 import "./style.css";
@@ -28,12 +36,23 @@ import { Workspace } from "./workspace";
 import { Projects } from "./projects";
 import { FolderOpen, SquareTerminal } from "lucide-react";
 
-import { Access, SessionButton, key, shared, can, expire } from "./access";
+import { localRecovery, rememberLocal } from "./local-session";
+import {
+  Access,
+  SessionButton,
+  key,
+  shared,
+  can,
+  expire,
+  prepareLocal,
+  ConnectionError,
+} from "./access";
 async function call(Action, data = {}, signal) {
+  if (Action === "state" && localRecovery) await prepareLocal();
   const token = key;
   const response = await fetch("/api", {
     method: "POST",
-    headers: { "X-Kiki": key },
+    headers: { "X-Kiki": token },
     body: JSON.stringify({ Action, ...data }),
     signal,
   });
@@ -43,9 +62,12 @@ async function call(Action, data = {}, signal) {
       response.status === 403
         ? shared
           ? "이 작업에 필요한 권한이 없습니다."
-          : "세션 주소가 올바르지 않습니다. 터미널에 표시된 전체 주소를 여세요."
+          : localRecovery
+            ? "로컬 세션 인증이 필요합니다."
+            : "세션 주소가 올바르지 않습니다. 터미널에 표시된 전체 주소를 여세요."
         : await response.text(),
     );
+  if (Action === "state" && localRecovery) await rememberLocal(token);
   if (!response.headers.get("Content-Type")?.includes("ndjson"))
     return response.json();
   let result,
@@ -138,6 +160,7 @@ function App() {
     [left, L] = useState(!narrow()),
     [right, R] = useState(!narrow()),
     [dialog, D] = useState(""),
+    [designVersion, refreshDesign] = useState(0),
     [query, Q] = useState(""),
     [error, E] = useState(""),
     [prompt, P] = useState(""),
@@ -149,6 +172,12 @@ function App() {
     [stream, S] = useState(null),
     [output, O] = useState(null),
     [revision, resetDoc] = useState(0);
+  const editRef = useRef(),
+    playBook = useRef({}),
+    playSelection = useRef(),
+    studio = useRef({ blocks: new Map() }),
+    [cursor, point] = useState(null),
+    [jumpPos, jumpTo] = useState(null);
   const controller = useRef(),
     activeTab = useRef();
   const review = s?.Review || [],
@@ -167,6 +196,31 @@ function App() {
     return d && normal(d.Base) !== d.text;
   };
   const edits = [...docs.keys()].filter(dirty);
+  const [draftStatus, setDraftStatus] = useState(""),
+    [conflicts, preserve] = useState([]),
+    draftLoaded = useRef(false),
+    hadDraft = useRef(false);
+  useEffect(() => {
+    if (
+      !draftLoaded.current ||
+      !s ||
+      pending ||
+      waiting ||
+      s.ReadOnly ||
+      (!edits.length && !hadDraft.current)
+    )
+      return;
+    hadDraft.current = !!edits.length;
+    const files = edits.map((path) => ({ path, ...docs.get(path) }));
+    setDraftStatus("초안 보관 중");
+    writeDraft(
+      "files",
+      files.length || conflicts.length
+        ? { file, files: [...files, ...conflicts] }
+        : null,
+    ).then(setDraftStatus);
+  }, [docs, file, conflicts]);
+
   const selected =
     pending || waiting
       ? s.Paths
@@ -257,6 +311,43 @@ function App() {
       O(null);
       E("");
       pick([]);
+      if (!studio.current.loaded) {
+        const saved = await readDraft("studio");
+        Object.assign(studio.current, saved, { loaded: true });
+      }
+      if (!playBook.current.slots)
+        Object.assign(playBook.current, (await readDraft("play")) || {});
+      if (
+        !next.Review?.length &&
+        !next.Busy &&
+        !next.ReadOnly &&
+        !(next.Plan?.length > next.Step)
+      ) {
+        const data = await readDraft("files");
+        const restored = new Map(),
+          stale = [];
+        for (const d of data?.files || []) {
+          let base;
+          try {
+            if (next.Files.includes(d.path))
+              base = await call("read", { Path: d.path });
+          } catch {}
+          if (base && base.Base === d.Base && !d.conflict)
+            restored.set(d.path, { ...base, text: d.text });
+          else stale.push({ ...d, conflict: true });
+        }
+        preserve(stale);
+        draftLoaded.current = true;
+        if (restored.size) {
+          state(next);
+          documents(restored);
+          current(
+            restored.has(data.file) ? data.file : restored.keys().next().value,
+          );
+          resetDoc((n) => n + 1);
+          return;
+        }
+      } else if (!next.Busy) draftLoaded.current = true;
       apply(next, true);
       if (!next.Review?.length && next.Files.length)
         await openFresh(
@@ -304,6 +395,13 @@ function App() {
       }
     };
     const shortcuts = (e) => {
+      if (
+        dialog === "revise" ||
+        dialog === "studio" ||
+        dialog === "play" ||
+        document.querySelector("dialog.coach[open]")
+      )
+        return;
       if ((e.ctrlKey || e.metaKey) && e.key === "," && !dialog && !busy) {
         e.preventDefault();
         show("prefs");
@@ -389,6 +487,19 @@ function App() {
       if (action === "test") {
         O({ log: next.Log });
         return;
+      }
+      if (action === "edit" && next.Review?.length) {
+        const submitted = new Set(next.Review.map((d) => d.Path));
+        const remaining = edits
+          .filter((path) => !submitted.has(path))
+          .map((path) => ({ path, ...docs.get(path) }));
+        hadDraft.current = !!remaining.length;
+        await writeDraft(
+          "files",
+          conflicts.length || remaining.length
+            ? { file, files: [...remaining, ...conflicts] }
+            : null,
+        ).then(setDraftStatus);
       }
       apply(next);
       if (!next.Review?.length) {
@@ -495,33 +606,61 @@ function App() {
               ? "수정 중"
               : s?.Result || "편집 가능";
   if (!s)
-    return (
-      <div className="chat">
-        {error || "로컬 세션을 여는 중…"}
-        {error && (
-          <button className="btn" onClick={() => load()}>
-            다시 연결
-          </button>
-        )}
-      </div>
+    return error ? (
+      <ConnectionError error={error} retry={() => load()} />
+    ) : (
+      <div className="chat">로컬 세션을 여는 중…</div>
     );
+  const previewable =
+    !!doc && (["html", "css"].includes(ide.lang) || /\.svg$/i.test(file));
+  const preview = [
+    "HTML/CSS 미리보기",
+    () => {
+      point(null);
+      O({ html: true });
+    },
+    !!busy || !previewable,
+  ];
+  const restore = [
+    "체크포인트 복원",
+    () => run("restore"),
+    !s.Checkpoint || locked || edits.length,
+  ];
+  const test = [
+    "테스트 실행",
+    () => show("test"),
+    !s.Test || pending || !!busy || edits.length,
+  ];
+  function studioApply(path, d, text, send) {
+    if (locked) return;
+    D("");
+    O(null);
+    if (send) {
+      run("edit", { Changes: [{ Path: path, Base: d.Base, Text: text }] });
+      return;
+    }
+    documents(new Map(docs).set(path, { ...d, text }));
+    choose(path);
+    if (output?.html && path === file) O({ html: true });
+    resetDoc((n) => n + 1);
+  }
   const commands = [
+    [
+      "후보 직접 수정",
+      () => show("revise"),
+      !proposal || !!busy || s.Busy || s.ReadOnly || !can("propose"),
+    ],
+    ["Playground · 코드 실험", () => show("play"), locked],
     ["프로젝트 및 Git", () => show("projects"), !!busy || s.ReadOnly],
+    ["파일 저장소 · 생성 및 업로드", () => show("storage"), !!s.Remote || locked],
     ["변경 검토", manual, !edits.length || locked],
+    restore,
+    test,
+    preview,
     [
-      "체크포인트 복원",
-      () => run("restore"),
-      !s.Checkpoint || locked || edits.length,
-    ],
-    [
-      "테스트 실행",
-      () => show("test"),
-      !s.Test || pending || !!busy || edits.length,
-    ],
-    [
-      "HTML/CSS 미리보기",
-      () => O({ html: true }),
-      !!busy || !doc || !["html", "css"].includes(ide.lang),
+      "KIKI Studio · 화면 조립 / SVG 도형 / 순서도",
+      () => show("studio"),
+      !doc || locked,
     ],
     ["파일 목록 새로고침", () => load(file), locked || edits.length],
     ["탐색기 전환", () => L(!left)],
@@ -557,6 +696,9 @@ function App() {
           </svg>
           <b>KIKI</b>
           <span>Editor</span>
+          {document.documentElement.hasAttribute("data-beta") && (
+            <small className="yellow" style={{ fontSize: 12, whiteSpace: "nowrap" }}>데모용</small>
+          )}
         </div>
         <button
           className="projectOpen"
@@ -568,7 +710,7 @@ function App() {
           <FolderOpen />
           <span className="cut">
             {s.Remote && "SSH · " + s.Remote + " / "}
-            {s.Project} {s.ReadOnly && " · 읽기 전용"}{" "}
+            {s.Project} {s.StorageLimit>0 && <span title="개인 저장소 · 마지막 조회 기준"> · {(s.StorageUsed/1048576).toFixed(2)} / {s.StorageLimit/1048576} MiB</span>} {s.ReadOnly && " · 읽기 전용"}{" "}
             {ide.settings.git && s.Branch && " / " + s.Branch}
           </span>
         </button>
@@ -670,6 +812,38 @@ function App() {
               </>
             )}
           </nav>
+          {conflicts.length > 0 && (
+            <div className="notice row">
+              <span className="grow cut">
+                원본 변경 · 충돌 초안 {conflicts[0].path}
+              </span>
+              <button
+                className="btn"
+                onClick={() => {
+                  const a = document.createElement("a");
+                  a.href = URL.createObjectURL(
+                    new Blob([conflicts[0].text], { type: "text/plain" }),
+                  );
+                  a.download = basename(conflicts[0].path) + ".draft.txt";
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+                }}
+              >
+                초안 받기
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  if (confirm("충돌 초안을 삭제할까요?")) {
+                    hadDraft.current = true;
+                    preserve(conflicts.slice(1));
+                  }
+                }}
+              >
+                초안 삭제
+              </button>
+            </div>
+          )}
           {error && (
             <div className="notice row" role="alert">
               <span className="grow">{error}</span>
@@ -680,6 +854,61 @@ function App() {
           )}
           <div className="crumb cut">
             <span className="cut grow">{source.split("/").join("　/　")}</span>
+            {proposal && (
+              <button
+                className="studioOpen"
+                disabled={!!busy || s.Busy || s.ReadOnly || !can("propose")}
+                onClick={() => show("revise")}
+              >
+                후보 직접 수정
+              </button>
+            )}
+            {doc && !pending && (
+              <Coach
+                key={file}
+                state={s}
+                call={call}
+                selection={playSelection}
+                lang={ide.lang}
+                disabled={locked}
+                label="선택 영역 변경 검토"
+                apply={
+                  !edits.length && can("propose")
+                    ? ({ from, to }, answer) =>
+                        studioApply(
+                          file,
+                          doc,
+                          doc.text.slice(0, from) + answer + doc.text.slice(to),
+                          true,
+                        )
+                    : null
+                }
+              />
+            )}
+            {!pending && (
+              <button
+                className="studioOpen"
+                title="Playground"
+                aria-label="Playground"
+                disabled={locked}
+                onClick={() => show("play")}
+              >
+                <FlaskConical />
+                Play
+              </button>
+            )}
+            {doc && (
+              <button
+                className="studioOpen"
+                aria-label="KIKI Studio"
+                title="화면 조립 · SVG 도형 · 순서도"
+                disabled={locked}
+                onClick={() => show("studio")}
+              >
+                <PanelsTopLeft />
+                Studio
+              </button>
+            )}
             {ide.toolsBar}
             {stream && "　·　작성 중"}
           </div>
@@ -696,6 +925,16 @@ function App() {
                 path={file}
                 value={doc.text}
                 {...ide.editorProps}
+                cursor={output?.html ? point : null}
+                selectionRef={playSelection}
+                editRef={editRef}
+                loc={
+                  jumpPos?.file === file &&
+                  jumpPos.previous === ide.editorProps.loc &&
+                  output?.html
+                    ? jumpPos
+                    : ide.editorProps.loc
+                }
                 update={(text) =>
                   documents(new Map(docs).set(file, { ...doc, text }))
                 }
@@ -708,39 +947,24 @@ function App() {
                 열 수 있는 텍스트 파일이 없습니다.
               </div>
             )}
-            {output?.html && doc && ["html", "css"].includes(ide.lang) && (
-              <div className="live">
-                <div className="bar">
-                  {ide.lang === "css"
-                    ? "CSS 미리보기 · 예제 요소"
-                    : "HTML 미리보기"}
-                  <span className="grow" />
-                  <Icon label="닫기" onClick={() => O(null)}>
-                    <X />
-                  </Icon>
-                </div>
-                <iframe
-                  title="미리보기"
-                  sandbox=""
-                  referrerPolicy="no-referrer"
-                  srcDoc={
-                    "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'\">" +
-                    ((source) =>
-                      ide.lang === "css"
-                        ? "<style>" +
-                          source.replaceAll("<", "\\3c ") +
-                          "</style><main class='container'><article class='card'><h1>KIKI Editor</h1><p>본문과 <a href='#'>링크</a> 예시입니다.</p><input placeholder='입력 필드'> <button class='btn'>버튼</button></article></main>"
-                        : source)(
-                      rows
-                        ? rows
-                            .filter((r) => r.type !== "del")
-                            .map((r) => r.value)
-                            .join("")
-                        : doc.text,
-                    )
-                  }
-                />
-              </div>
+            {output?.html && previewable && (
+              <Preview
+                key={file}
+                {...{ file, doc, docs, review, call, cursor, editRef, locked }}
+                lang={/\.svg$/i.test(file) ? "svg" : ide.lang}
+                files={s.Files}
+                close={() => O(null)}
+                jump={(offset) => {
+                  const prefix = doc.text.slice(0, offset);
+                  point(offset);
+                  jumpTo({
+                    file,
+                    previous: ide.editorProps.loc,
+                    Line: prefix.split("\n").length,
+                    Column: offset - prefix.lastIndexOf("\n"),
+                  });
+                }}
+              />
             )}
           </div>
           {ide.consolePane}
@@ -1009,11 +1233,11 @@ function App() {
           {doc?.Base.includes("\r\n") ? "CRLF" : "LF"}
         </span>
         <span className="grow" />
-        {!commands[3][2] && (
+        {!preview[2] && (
           <Icon
             label="HTML/CSS 미리보기"
-            disabled={commands[3][2]}
-            onClick={commands[3][1]}
+            disabled={preview[2]}
+            onClick={preview[1]}
           >
             <Monitor />
           </Icon>
@@ -1021,188 +1245,249 @@ function App() {
         {s.Checkpoint && (
           <Icon
             label="체크포인트 복원"
-            disabled={!!commands[1][2]}
-            onClick={commands[1][1]}
+            disabled={!!restore[2]}
+            onClick={restore[1]}
           >
             <RotateCcw />
           </Icon>
         )}
         {s.Test && (
-          <Icon
-            label="테스트 실행"
-            disabled={!!commands[2][2]}
-            onClick={commands[2][1]}
-          >
+          <Icon label="테스트 실행" disabled={!!test[2]} onClick={test[1]}>
             <Play />
           </Icon>
         )}
+        {draftStatus && <small role="status">{draftStatus}</small>}
         <span className={locked ? "yellow" : ""}>●　{label}</span>
       </footer>
       {ide.popup}
-      {dialog && !ide.popup && (
-        <Dialog close={() => D("")}>
-          <div className="row">
-            <b>
-              {
+      {dialog === "revise" && proposal && (
+        <Revision
+          proposal={proposal}
+          s={s}
+          ide={ide}
+          busy={busy}
+          call={call}
+          close={() => D("")}
+          done={(next) => {
+            D("");
+            O(null);
+            E("");
+            apply(next);
+          }}
+        />
+      )}
+      {dialog === "studio" && doc && (
+        <Studio
+          key={designVersion}
+          restore={data=>{
+            studio.current={...data,blocks:new Map(),loaded:true};
+            refreshDesign(n=>n+1);
+          }}
+          state={s}
+          dirty={!!edits.length}
+          {...{ file, doc, docs, call, locked }}
+          files={s.Files}
+          book={studio.current}
+          close={() => D("")}
+          play={(value) => {
+            if (sendToBook(playBook.current, value)) show("play");
+          }}
+          apply={studioApply}
+        />
+      )}
+      {dialog === "play" && (
+        <Playground
+          book={playBook.current}
+          call={call}
+          state={s}
+          close={() => D("")}
+          blocked={(shared && !s.PreviewRun) || s.Remote || locked}
+          source={
+            doc && {
+              file,
+              lang: /\.svg$/i.test(file) ? "svg" : ide.lang,
+              text: playSelection.current?.() || doc.text,
+            }
+          }
+          review={
+            doc && !edits.length && !locked
+              ? (text) => studioApply(file, doc, text, true)
+              : null
+          }
+        />
+      )}
+      {dialog &&
+        dialog !== "revise" &&
+        dialog !== "play" &&
+        dialog !== "studio" &&
+        !ide.popup && (
+          <Dialog close={() => D("")}>
+            <div className="row">
+              <b>
                 {
-                  discard: "직접 수정한 내용 폐기",
-                  search: "파일 및 명령 검색",
-                  projects: "프로젝트 및 Git",
-                  workspace: "SSH 작업공간",
-                  files: "모델에 보낼 파일",
-                  feedback: "같은 단계에서 재작성",
-                  repair: "진단으로 수정 요청",
-                  test: "로컬 테스트 실행",
-                }[dialog]
-              }
-            </b>
-            <span className="grow" />
-            <Icon label="닫기" onClick={() => D("")}>
-              <X />
-            </Icon>
-          </div>
-          {dialog === "projects" && (
-            <Projects
-              s={s}
-              call={call}
-              dirty={!!edits.length}
-              rules={rules}
-              setRules={setRules}
-              refresh={() => load(file)}
-              close={() => D("")}
-            />
-          )}
-          {dialog === "workspace" && <Workspace call={call} />}
-          {dialog === "search" && (
-            <>
-              <input
-                autoFocus
-                type="search"
-                placeholder="파일명 또는 명령"
-                value={query}
-                onChange={(e) => Q(e.target.value)}
+                  {
+                    discard: "직접 수정한 내용 폐기",
+                    search: "파일 및 명령 검색",
+                    projects: "프로젝트 및 Git",
+                    storage: "프로젝트 및 Git",
+                    workspace: "SSH 작업공간",
+                    files: "모델에 보낼 파일",
+                    feedback: "같은 단계에서 재작성",
+                    repair: "진단으로 수정 요청",
+                    test: "로컬 테스트 실행",
+                  }[dialog]
+                }
+              </b>
+              <span className="grow" />
+              <Icon label="닫기" onClick={() => D("")}>
+                <X />
+              </Icon>
+            </div>
+            {(dialog === "projects" || dialog === "storage") && (
+              <Projects
+                storage={dialog==="storage"}
+                s={s}
+                call={call}
+                dirty={!!edits.length}
+                rules={rules}
+                setRules={setRules}
+                refresh={(preferred) => load(preferred || file)}
+                review={(change)=>run("edit",{Changes:[change]})}
+                close={() => D("")}
               />
-              {commands
-                .filter(([name]) => matches(name))
-                .map(([name, fn, off]) => (
+            )}
+            {dialog === "workspace" && <Workspace call={call} />}
+            {dialog === "search" && (
+              <>
+                <input
+                  autoFocus
+                  type="search"
+                  placeholder="파일명 또는 명령"
+                  value={query}
+                  onChange={(e) => Q(e.target.value)}
+                />
+                {commands
+                  .filter(([name]) => matches(name))
+                  .map(([name, fn, off]) => (
+                    <button
+                      key={name}
+                      className="option"
+                      disabled={!!off}
+                      onClick={() => {
+                        D("");
+                        fn();
+                      }}
+                    >
+                      ›　{name}
+                    </button>
+                  ))}
+                {s.Files.filter(matches).map((p) => (
                   <button
-                    key={name}
                     className="option"
-                    disabled={!!off}
+                    key={p}
                     onClick={() => {
                       D("");
-                      fn();
+                      open(p);
                     }}
                   >
-                    ›　{name}
+                    <FileCode2 />
+                    {p}
                   </button>
                 ))}
-              {s.Files.filter(matches).map((p) => (
+              </>
+            )}
+            {dialog === "discard" && (
+              <>
+                <p className="bubble">
+                  {edits.join(", ")} 파일의 저장하지 않은 수정을 모두
+                  취소할까요?
+                </p>
+                <button className="btn" onClick={() => D("")}>
+                  돌아가기
+                </button>{" "}
                 <button
-                  className="option"
-                  key={p}
+                  className="primary"
                   onClick={() => {
                     D("");
-                    open(p);
+                    documents(
+                      new Map(
+                        [...docs].map(([p, d]) => [
+                          p,
+                          { ...d, text: normal(d.Base) },
+                        ]),
+                      ),
+                    );
+                    resetDoc(revision + 1);
+                    E("");
                   }}
                 >
-                  <FileCode2 />
-                  {p}
+                  모두 취소
                 </button>
-              ))}
-            </>
-          )}
-          {dialog === "discard" && (
-            <>
-              <p className="bubble">
-                {edits.join(", ")} 파일의 저장하지 않은 수정을 모두 취소할까요?
-              </p>
-              <button className="btn" onClick={() => D("")}>
-                돌아가기
-              </button>{" "}
-              <button
-                className="primary"
-                onClick={() => {
-                  D("");
-                  documents(
-                    new Map(
-                      [...docs].map(([p, d]) => [
-                        p,
-                        { ...d, text: normal(d.Base) },
-                      ]),
-                    ),
-                  );
-                  resetDoc(revision + 1);
-                  E("");
-                }}
-              >
-                모두 취소
-              </button>
-            </>
-          )}
-          {dialog === "files" && (
-            <>
-              {s.Files.map((p) => (
-                <label key={p}>
-                  <input
-                    type="checkbox"
-                    checked={selected.includes(p)}
-                    disabled={p === file}
-                    onChange={(e) =>
-                      pick(
-                        e.target.checked
-                          ? [...picked, p]
-                          : picked.filter((x) => x !== p),
-                      )
-                    }
-                  />
-                  {p}
-                </label>
-              ))}
-              <button className="primary" onClick={() => D("")}>
-                선택 완료
-              </button>
-            </>
-          )}
-          {(dialog === "feedback" || dialog === "repair") && (
-            <>
-              <p>원본과 제안을 다시 전송합니다. 기존 결정은 초기화됩니다.</p>
-              <p>{s.Paths?.join(", ")}</p>
-              <textarea
-                autoFocus
-                className="field"
-                value={feedback}
-                placeholder="수정할 부분을 알려주세요"
-                onChange={(e) => F(e.target.value)}
-              />
-              <button
-                className="primary"
-                disabled={!feedback.trim()}
-                onClick={() =>
-                  run("rewrite", {
-                    Text: feedback,
-                    Choice: dialog === "repair" ? "repair" : "",
-                  })
-                }
-              >
-                재작성 요청
-              </button>
-            </>
-          )}
-          {dialog === "test" && (
-            <>
-              <p>
-                디스크에 저장된 프로젝트 코드를 이 컴퓨터에서 실행합니다.
-                신뢰하는 프로젝트에서만 실행하세요.
-              </p>
-              <pre className="bubble">{s.Test}</pre>
-              <button className="primary" onClick={() => run("test")}>
-                실행
-              </button>
-            </>
-          )}
-        </Dialog>
-      )}
+              </>
+            )}
+            {dialog === "files" && (
+              <>
+                {s.Files.map((p) => (
+                  <label key={p}>
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(p)}
+                      disabled={p === file}
+                      onChange={(e) =>
+                        pick(
+                          e.target.checked
+                            ? [...picked, p]
+                            : picked.filter((x) => x !== p),
+                        )
+                      }
+                    />
+                    {p}
+                  </label>
+                ))}
+                <button className="primary" onClick={() => D("")}>
+                  선택 완료
+                </button>
+              </>
+            )}
+            {(dialog === "feedback" || dialog === "repair") && (
+              <>
+                <p>원본과 제안을 다시 전송합니다. 기존 결정은 초기화됩니다.</p>
+                <p>{s.Paths?.join(", ")}</p>
+                <textarea
+                  autoFocus
+                  className="field"
+                  value={feedback}
+                  placeholder="수정할 부분을 알려주세요"
+                  onChange={(e) => F(e.target.value)}
+                />
+                <button
+                  className="primary"
+                  disabled={!feedback.trim()}
+                  onClick={() =>
+                    run("rewrite", {
+                      Text: feedback,
+                      Choice: dialog === "repair" ? "repair" : "",
+                    })
+                  }
+                >
+                  재작성 요청
+                </button>
+              </>
+            )}
+            {dialog === "test" && (
+              <>
+                <p>
+                  디스크에 저장된 프로젝트 코드를 이 컴퓨터에서 실행합니다.
+                  신뢰하는 프로젝트에서만 실행하세요.
+                </p>
+                <pre className="bubble">{s.Test}</pre>
+                <button className="primary" onClick={() => run("test")}>
+                  실행
+                </button>
+              </>
+            )}
+          </Dialog>
+        )}
     </>
   );
 }
@@ -1306,7 +1591,11 @@ function Stream({ data }) {
   return <Editor path={data.Path} rows={rows} follow locked />;
 }
 createRoot(document.getElementById("root")).render(
-  <Access>
-    <App />
-  </Access>,
+  document.documentElement.hasAttribute("data-playground") ? (
+    <Standalone call={call} />
+  ) : (
+    <Access>
+      <App />
+    </Access>
+  ),
 );

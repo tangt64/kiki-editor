@@ -216,6 +216,22 @@ func (p *project) repository(ctx context.Context, c command) (any, error) {
 	if e != nil {
 		return nil, e
 	}
+	if c.Choice == "init" {
+		if p.single != "" || r.Root || p.access != nil {
+			return nil, errors.New("로컬의 새 폴더에서만 Git 초기화가 가능합니다")
+		}
+		if _, e := p.root.Lstat(".git"); !os.IsNotExist(e) {
+			return nil, errors.New("기존 Git 설정을 확인하세요")
+		}
+		if _, e := gitRun(ctx, r.Path, "rev-parse", "--git-dir"); e == nil {
+			return nil, errors.New("상위 Git 저장소의 최상위 폴더를 열어 주세요")
+		}
+		if _, e := gitRun(ctx, r.Path, "init", "-b", "main"); e != nil {
+			return nil, e
+		}
+		p.Version++
+		return p.repoInfo(ctx)
+	}
 	if !r.Root || r.Revision != c.Lang {
 		return nil, errors.New("저장소 루트와 변경 상태를 다시 확인하세요")
 	}

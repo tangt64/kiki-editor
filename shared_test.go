@@ -11,6 +11,31 @@ import (
 	"time"
 )
 
+func TestContainerOrigin(t *testing.T) {
+	for _, bad := range []string{"http://test.example", "https://user@test.example", "https://test.example/", "https://*.example", "https://", "https://example?q"} {
+		if _, err := containerHost(bad); err == nil {
+			t.Fatal(bad)
+		}
+	}
+	for _, origin := range []string{"https://test.example", "http://127.0.0.1:8190"} {
+		host, err := containerHost(origin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := newGateway(host, "")
+		g.origin = origin
+		for from, want := range map[string]int{origin: 401, "https://other.example": 403} {
+			req := httptest.NewRequest("POST", origin+"/identity", nil)
+			req.Header.Set("Origin", from)
+			req.Header.Set("X-Kiki", "test")
+			rr := httptest.NewRecorder()
+			g.ServeHTTP(rr, req)
+			if rr.Code != want {
+				t.Fatal(from, rr.Code)
+			}
+		}
+	}
+}
 func TestSharedAccounts(t *testing.T) {
 	dir := t.TempDir()
 	config := filepath.Join(dir, "test.accounts.json")

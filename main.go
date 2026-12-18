@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"flag"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -26,17 +27,47 @@ func main() {
 	browse := flag.Bool("browse", false, "SFTP list workspace")
 	gui := flag.Bool("gui", false, "browser interface")
 	tests := flag.Bool("test-go", false, "enable manual go test . for trusted projects")
+	playground := flag.Bool("playground", false, "open a temporary web playground without a project")
 	toolsEnabled := flag.Bool("tools", false, "enable trusted workspace builds and language servers")
 	labCLI := flag.Bool("lab-console", false, "use the shared gateway in a console")
 	shared := flag.String("shared", "", "shared server configuration path")
 	hash := flag.Bool("password-hash", false, "read password from stdin and output a salted hash")
+	admin := flag.String("beta-admin", "", "manage preview accounts")
+	user := flag.String("beta-user", "", "preview account")
+	days := flag.Int("beta-days", 7, "preview invitation lifetime in days")
+	demo := flag.Bool("demo", false, "create a new example project")
 	flag.Parse()
+	if *admin != "" {
+		if e := betaAdmin(*shared, *admin, *user, *days, os.Stdin, os.Stdout); e != nil {
+			log.Fatal(e)
+		}
+		return
+	}
+	if *demo {
+		if flag.NArg() != 1 || *shared != "" || *tunnel || *playground {
+			log.Fatal("-demo requires a new local directory")
+		}
+		if e := starter(flag.Arg(0)); e != nil {
+			log.Fatal(e)
+		}
+		serve(flag.Arg(0), false, *toolsEnabled)
+		return
+	}
 	if *version {
 		fmt.Println("KIKI Editor Web " + webVersion)
 		return
 	}
 	if *hash {
 		printHash()
+		return
+	}
+	if *playground {
+		if flag.NArg() != 0 || *shared != "" || *tunnel {
+			log.Fatal("-playground requires a local session without a project")
+		}
+		p := &project{playOnly: true}
+		p.Tools = findTools(*toolsEnabled)
+		serveWeb(p)
 		return
 	}
 	if *shared != "" {

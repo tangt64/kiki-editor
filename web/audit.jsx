@@ -1,7 +1,58 @@
+import { Attempts } from "./revise";
 import { Evidence } from "./evidence";
 import React, { useState, useEffect, useRef } from "react";
 import { syntax } from "./languages";
 import "./audit.css";
+function Impact({ s, call, busy }) {
+  const [result, set] = useState(null),
+    [msg, note] = useState("");
+  async function scan() {
+    note("분석 중…");
+    set(null);
+    try {
+      set(await call("impact", { Version: s.Version, Choice: s.Candidate }));
+      note("");
+    } catch (e) {
+      note(e.message);
+    }
+  }
+  return (
+    <>
+      <button
+        className="btn"
+        disabled={!!busy || msg === "분석 중…"}
+        onClick={scan}
+      >
+        Go 변경 영향 분석
+      </button>
+      {msg}
+      {result && (
+        <section>
+          <small>
+            패키지 {result.Nodes?.length || 0}개 · 분석 제외 {result.Skipped}개
+            · 정적 추정
+          </small>
+          {!result.Module && <p>루트 go.mod 없음 · 패키지 연결 미확인</p>}
+          {result.Nodes?.map((n) => (
+            <details key={n.Package}>
+              <summary className={n.Changed || n.Affected ? "yellow" : ""}>
+                {n.Changed ? "변경" : n.Affected ? "영향 예상" : "참고"} ·{" "}
+                {n.Package} ({n.Files})
+              </summary>
+              {n.Imports?.map((x) => (
+                <div key={x}>↳ {x}</div>
+              ))}
+              <small>호출 구문 · 최대 100건</small>
+              {n.Calls?.map((x, i) => (
+                <div key={i}>{x}</div>
+              ))}
+            </details>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
 export function useAudit({
   rules,
   set,
@@ -73,13 +124,14 @@ export function useAudit({
     }
     return () => controller.current?.abort();
   }, [candidate]);
-  async function check(kind, verify = false) {
+  async function check(kind, verify = false, follow = false) {
     if (running) return;
     const ctl = new AbortController();
     controller.current = ctl;
     work(true);
     message("검사 중…");
     const version = s.Version;
+    let reviewError = "";
     B("audit");
     try {
       if (kind) {
@@ -96,6 +148,8 @@ export function useAudit({
         if (ctl.signal.aborted) throw Error("검사 중지");
         if (kind === "criteria") {
           set(r.Audit.Requirements.join("\n"));
+          allow(key);
+          enable(follow);
           state((old) => ({
             ...old,
             Tokens: r.Tokens,
@@ -104,12 +158,15 @@ export function useAudit({
           }));
         } else
           state((old) =>
-            old.Candidate === candidate ? { ...old, ...r } : old,
+            old.Version === version && old.Candidate === candidate
+              ? { ...old, ...r }
+              : old,
           );
       }
       message("");
     } catch (e) {
-      message(ctl.signal.aborted ? "검사 중지" : e.message);
+      reviewError = ctl.signal.aborted ? "검사 중지" : e.message;
+      message(reviewError);
     }
     if (verify && !ctl.signal.aborted) {
       B("verify");
@@ -128,14 +185,23 @@ export function useAudit({
           ctl.signal,
         );
         const next = await call("state");
+        ide.rememberVerification(r, next.Execution?.CheckedAt);
         state((old) =>
           old.Candidate === candidate && old.Version === next.Version
             ? next
             : old,
         );
-        message(r.OK ? "" : "격리 검증 실패");
+        message(
+          [reviewError, r.OK ? "" : "격리 검증 실패"]
+            .filter(Boolean)
+            .join(" · "),
+        );
       } catch (e) {
-        message(ctl.signal.aborted ? "검증 취소" : e.message);
+        message(
+          [reviewError, ctl.signal.aborted ? "검증 취소" : e.message]
+            .filter(Boolean)
+            .join(" · "),
+        );
       } finally {
         B("");
       }
@@ -154,6 +220,7 @@ export function useAudit({
     )
       return;
     const id = JSON.stringify([
+      s.Generation,
       candidate,
       auto,
       environment,
@@ -167,6 +234,7 @@ export function useAudit({
     }, ide.settings.delay);
     return () => clearTimeout(timeout);
   }, [
+    s?.Generation,
     candidate,
     busy,
     running,
@@ -184,39 +252,99 @@ export function useAudit({
       <summary>
         검토 에이전트{" "}
         <small>
-          {running
-            ? "검사 중"
-            : a?.Blocked
-              ? "문제 발견"
-              : a
-                ? "검토 완료"
-                : "설정 및 이력"}
+          {stream
+            ? "생성 중"
+            : running
+              ? "검사 중"
+              : a && a.Requirements.join("\n") !== text
+                ? "재검토 필요"
+                : a?.Blocked
+                  ? "문제 발견"
+                  : a?.Checks?.some((x) => x.Status === "unknown")
+                    ? "미확인 항목 있음"
+                    : a
+                      ? "검토 완료"
+                      : "설정 및 이력"}
         </small>
       </summary>
-      {stream && <div>{temp || "작성 중 · 임시 진단"}</div>}
+      {!stream && !s.ReadOnly && s.Files?.some((x) => x.endsWith(".go")) && (
+        <Impact key={s.Version} s={s} call={call} busy={busy} />
+      )}
+      {stream && (
+        <div>
+          {temp || "작성 중 · 임시 진단"} · {stream.Path}
+          {(
+            rules.trim() ||
+            (busy === "next"
+              ? s.Plan[s.Step]
+              : busy === "rewrite"
+                ? s.Prompt
+                : prompt.split("\n---\n")[0]) ||
+            ""
+          )
+            .split("\n")
+            .filter((x) => x.trim())
+            .slice(0, 32)
+            .map((rule, i) => {
+              const refs = rule.match(/`[^`\n]+`|\[Test[\w/.-]+\]/g) || [];
+              const missing = refs
+                .map((x) => x.slice(1, -1))
+                .filter((x) => !stream.Text.includes(x));
+              return (
+                <div className="finding" key={i}>
+                  {rule}
+                  <br />
+                  <small>
+                    {!refs.length
+                      ? "완성 후 검토"
+                      : missing.length
+                        ? "현재 파일에서 찾지 못함 · " + missing.join(", ")
+                        : "문자열 확인 · 동작 미검증"}
+                  </small>
+                </div>
+              );
+            })}
+        </div>
+      )}
       <label>
         요구사항 · 예상 동작과 확인 방법을 한 줄씩
         <textarea
           aria-label="검토 요구사항"
           placeholder="비우면 요청 원문을 사용합니다"
           value={rules}
-          disabled={running}
+          disabled={running || !!busy}
           onChange={(e) => {
             enable(false);
             set(e.target.value);
           }}
         />
       </label>
-      {!pending && (
-        <button
-          className="btn"
-          disabled={!prompt.trim() || busy || running}
-          onClick={() => check("criteria")}
-        >
-          요청문만 전송해 항목 분석
-        </button>
+      {!pending && !stream && (
+        <>
+          <button
+            className="btn"
+            disabled={!prompt.trim() || busy || running}
+            onClick={() => check("criteria")}
+          >
+            요청문만 전송해 항목 분석
+          </button>
+          <button
+            className="btn"
+            disabled={!prompt.trim() || busy || running || !files.length}
+            onClick={() => check("criteria", false, true)}
+          >
+            항목 분석 후 후보별 AI 검토 켜기
+          </button>
+          <small>
+            요청문 분석 후 원본·후보와 요구사항을 검토 모델로 전송합니다. 대상 ·{" "}
+            {files.join(", ")} {auto && scope === key && " · 활성화"}
+          </small>
+          {auto && (
+            <button onClick={() => enable(false)}>자동 검토 해제</button>
+          )}
+        </>
       )}
-      {pending && (
+      {pending && !stream && (
         <>
           <div>
             검토 모델 · {s.Reviewer || "미설정"}
@@ -246,10 +374,14 @@ export function useAudit({
               AI 검토 요청
             </button>
           )}
+          <Attempts s={s} ide={ide} busy={busy} />
           <Evidence s={s} text={text} ide={ide} />{" "}
           {s.Tools.Enabled && (
             <label>
               후보별 반복 검증 · {s.Review[0].Path}
+              {s.Review[0].Path.endsWith(".go") &&
+                s.Files.includes("go.mod") &&
+                " · 전체 패키지 vet 및 테스트"}
               <br />
               프로젝트 {s.Files.length}개 파일을 선택한 환경으로 전송
               <select

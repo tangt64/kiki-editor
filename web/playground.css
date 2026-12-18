@@ -1,0 +1,114 @@
+.pg {
+  height: 100dvh;
+  width: 100%;
+  background: var(--panel);
+  color: var(--ink);
+  padding: 0;
+  flex-direction: column;
+  overflow: auto;
+}
+.pg:not(dialog),
+dialog.pg[open] {
+  display: flex;
+}
+dialog.pg {
+  width: min(1250px, 95vw);
+  height: 88dvh;
+  max-height: 96dvh;
+  margin: auto;
+}
+.pgBar,
+.pgLabel {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--edge);
+}
+.pgBar:last-child {
+  border-top: 1px solid var(--edge);
+}
+.pgBar strong {
+  font-size: 16px;
+}
+.pgBar small,
+.pgLabel,
+.pgEmpty {
+  color: var(--dim);
+}
+.pgBar button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.pgBar select {
+  color: var(--ink);
+  background: var(--field);
+  padding: 6px;
+  border-radius: 5px;
+  border: 1px solid var(--edge);
+}
+.pgBar button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: #ffd34e10;
+}
+.pgGrid {
+  display: flex;
+  flex: 1;
+  min-height: 280px;
+  background: var(--base);
+}
+.pgPane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--edge);
+}
+.pgPane iframe {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  background: white;
+}
+.pgPane pre {
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font: 14px/1.55 monospace;
+  margin: 0;
+  padding: 16px;
+}
+.pgStatus,
+.pgEmpty {
+  padding: 16px 16px 0;
+}
+.pgLabel {
+  font: 12px monospace;
+  background: var(--panel);
+}
+@media (max-width: 740px) {
+  .pgGrid {
+    flex-direction: column;
+    min-height: 500px;
+  }
+  .pgBar {
+    padding: 8px;
+    gap: 6px;
+  }
+  .pgBar small {
+    width: 100%;
+  }
+  .pgLabel {
+    padding: 7px;
+  }
+  .pgPane {
+    border-bottom: 1px solid var(--edge);
+  }
+}

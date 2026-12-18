@@ -16,6 +16,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,14 +25,17 @@ import (
 )
 
 type account struct {
-	Hash     string
-	Projects map[string]assignment
+	Disabled, Run bool
+	Until         time.Time
+	Hash          string
+	Projects      map[string]assignment
 }
 type assignment struct {
 	Root, Resource, Workspace string
 	Allow                     []lab.Action
 }
 type sharedConfig struct {
+	Beta     bool
 	Labs     []binding
 	Minutes  int
 	Accounts map[string]account
@@ -51,14 +55,15 @@ func printHash() {
 }
 
 type accessSession struct {
-	portal   *portalSession
-	auditDir string
-	ctx      context.Context
-	cancel   context.CancelFunc
-	grant    lab.Grant
-	project  *project
-	serve    http.Handler
-	version  [32]byte
+	previewRun bool
+	portal     *portalSession
+	auditDir   string
+	ctx        context.Context
+	cancel     context.CancelFunc
+	grant      lab.Grant
+	project    *project
+	serve      http.Handler
+	version    [32]byte
 }
 
 func (s *accessSession) allowed(actions ...lab.Action) bool {
@@ -77,13 +82,19 @@ func (s *accessSession) permit(c command) bool {
 		return false
 	}
 	switch c.Action {
+	case "storage":
+		return s.portal == nil && s.project != nil && s.project.Beta && s.allowed(lab.Propose) && (c.Choice == "list" || s.allowed(lab.Approve))
+	case "play":
+		return s.previewRun && s.portal == nil && s.allowed(lab.Propose)
 	case "labPreview":
 		return s.portal != nil && s.allowed(lab.Preview)
-	case "state", "read", "inspect", "stop":
+	case "state", "read", "inspect", "impact", "stop":
 		return s.allowed(lab.Read)
-	case "edit", "restore", "decide", "final", "reject", "back", "abandon", "format", "settings", "journal":
+	case "designSave", "designList", "designOpen", "designDelete":
+		return s.portal == nil && s.allowed(lab.Propose)
+	case "edit", "revise", "restore", "decide", "final", "reject", "back", "abandon", "format", "settings", "journal":
 		return s.allowed(lab.Propose)
-	case "ask", "rewrite", "next", "criteria", "audit":
+	case "coach", "ask", "rewrite", "next", "criteria", "audit":
 		return s.allowed(lab.Propose, lab.SendToModel)
 	case "approve":
 		return s.allowed(lab.Propose, lab.Approve)
@@ -99,15 +110,15 @@ func (s *accessSession) permit(c command) bool {
 }
 
 type gateway struct {
-	host, file string
-	mu         sync.Mutex
-	sessions   map[string]*accessSession
-	slots      chan struct{}
-	workers    sync.WaitGroup
+	host, file, origin string
+	mu                 sync.Mutex
+	sessions           map[string]*accessSession
+	slots              chan struct{}
+	workers            sync.WaitGroup
 }
 
 func newGateway(host, file string) *gateway {
-	return &gateway{host: host, file: file, sessions: map[string]*accessSession{}, slots: make(chan struct{}, 2)}
+	return &gateway{host: host, origin: "http://" + host, file: file, sessions: map[string]*accessSession{}, slots: make(chan struct{}, 2)}
 }
 func (g *gateway) config() (sharedConfig, [32]byte, error) {
 	var cfg sharedConfig
@@ -126,21 +137,58 @@ func (g *gateway) config() (sharedConfig, [32]byte, error) {
 	return cfg, sha256.Sum256(raw), e
 }
 
+// Container publishing changes the transport address, never the trusted origin.
+func containerHost(origin string) (string, error) {
+	u, e := url.Parse(origin)
+	if e != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(u.Host, "*%") || origin != u.Scheme+"://"+u.Host ||
+		!(u.Scheme == "https" || u.Scheme == "http" && u.Hostname() == "127.0.0.1") {
+		return "", errors.New("KIKI_CONTAINER_ORIGIN에는 HTTPS 주소 또는 http://127.0.0.1:포트를 지정하세요")
+	}
+	return u.Host, nil
+}
 func serveShared(file string, desktop, console bool) {
 	path, e := filepath.Abs(file)
 	if e != nil {
 		log.Fatal(e)
 	}
-	l, e := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", *listenPort))
+	addr := "127.0.0.1"
+	origin := os.Getenv("KIKI_CONTAINER_ORIGIN")
+	var external string
+	if origin != "" {
+		if desktop || console || *listenPort <= 0 {
+			log.Fatal("컨테이너 모드는 공유 웹 서버와 고정 포트가 필요합니다")
+		}
+		external, e = containerHost(origin)
+		if e != nil {
+			log.Fatal(e)
+		}
+		addr = "0.0.0.0"
+	}
+	var l net.Listener
+	if socket := os.Getenv("KIKI_EDITOR_SOCKET"); socket != "" {
+		if external != "editor.dustbox.kr" || socket != "/run/kiki/editor.sock" {
+			log.Fatal("잘못된 에디터 소켓 설정")
+		}
+		l, e = net.Listen("unix", socket)
+		if e == nil {
+			e = os.Chmod(socket, 0600)
+		}
+	} else {
+		l, e = net.Listen("tcp4", fmt.Sprintf("%s:%d", addr, *listenPort))
+	}
 	if e != nil {
 		log.Fatal(e)
 	}
 	host := l.Addr().String()
 	g := newGateway(host, path)
+	if external != "" {
+		g.host = external
+		g.origin = origin
+	}
 	if _, _, e = g.config(); e != nil {
 		log.Fatal("공유 서버 설정을 확인하세요")
 	}
-	fmt.Printf("http://%s/\n", host)
+	fmt.Printf("%s/\n", g.origin)
 	srv := http.Server{Handler: g, ReadTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second}
 	if desktop || console {
 		go srv.Serve(l)
@@ -227,7 +275,7 @@ func (g *gateway) login(w http.ResponseWriter, r *http.Request) {
 	salt, _, ok := strings.Cut(a.Hash, ".")
 	key := passwordKey(in.Password, salt)
 	assigned, found := a.Projects[in.Project]
-	if e != nil || subtle.ConstantTimeCompare([]byte(key), []byte(a.Hash)) != 1 || !ok || len(salt) < 20 || !exists || !found || !filepath.IsAbs(assigned.Root) {
+	if e != nil || subtle.ConstantTimeCompare([]byte(key), []byte(a.Hash)) != 1 || !ok || len(salt) < 20 || a.Disabled || (cfg.Beta && !time.Now().Before(a.Until)) || !exists || !found || !filepath.IsAbs(assigned.Root) {
 		deny()
 		return
 	}
@@ -249,6 +297,9 @@ func (g *gateway) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	grant := lab.Grant{Scope: lab.Scope{Provider: "shared", User: in.User, Project: in.Project, Resource: assigned.Resource, Workspace: assigned.Workspace}, ExpiresAt: time.Now().Add(time.Duration(cfg.Minutes) * time.Minute), Permissions: map[lab.Action]bool{}}
+	if cfg.Beta && grant.ExpiresAt.After(a.Until) {
+		grant.ExpiresAt = a.Until
+	}
 	for _, a := range assigned.Allow {
 		switch a {
 		case lab.Read, lab.Propose, lab.Approve, lab.SendToModel:
@@ -273,6 +324,12 @@ func (g *gateway) login(w http.ResponseWriter, r *http.Request) {
 	}
 	p.ReadOnly = !s.allowed(lab.Propose)
 	p.Tools = toolsInfo{Programs: map[string]string{}}
+	if cfg.Beta {
+		p.Beta = true
+		p.StorageLimit = quotaBytes()
+		s.previewRun = a.Run && s.allowed(lab.Propose) && os.Getenv("KIKI_BETA_IMAGE") != ""
+		p.PreviewRun = s.previewRun
+	}
 	s.project = p
 	sessionKey := rand.Text()
 	s.serve = handler(p, g.host, sessionKey)
@@ -292,6 +349,11 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == "GET" && (r.URL.Path == "/" || r.URL.Path == "/kiki.js" || r.URL.Path == "/kiki.css") {
+		if r.URL.Path == "/" {
+			if cfg, _, e := g.config(); e == nil && cfg.Beta {
+				w.Header().Set("X-Kiki-Beta", "1")
+			}
+		}
 		handler(nil, g.host, "").ServeHTTP(w, r)
 		return
 	}
@@ -303,7 +365,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "denied", 403)
 		return
 	}
-	if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+g.host {
+	if origin := r.Header.Get("Origin"); origin != "" && origin != g.origin {
 		http.Error(w, "origin", 403)
 		return
 	}

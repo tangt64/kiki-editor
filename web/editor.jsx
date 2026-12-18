@@ -102,6 +102,9 @@ export function Editor({
   path,
   value,
   update,
+  cursor,
+  selectionRef,
+  editRef,
   rows,
   focus,
   locked,
@@ -120,7 +123,7 @@ export function Editor({
   change.current = update;
   const editor = useRef(),
     methods = useRef();
-  methods.current = { lsp, format };
+  methods.current = { lsp, format, cursor };
   function offset(v, position) {
     let line = position.Line;
     if (rows) {
@@ -217,6 +220,8 @@ export function Editor({
         }),
         EditorView.updateListener.of((u) => {
           if (u.docChanged && !rows) change.current(u.state.doc.toString());
+          if (u.selectionSet && !rows)
+            methods.current.cursor?.(u.state.selection.main.head);
         }),
         rows ? visibleDiff(model) : [],
       ],
@@ -224,7 +229,23 @@ export function Editor({
     const v = new EditorView({ state, parent: mount.current });
 
     editor.current = v;
-    return () => v.destroy();
+    if (selectionRef)
+      selectionRef.current = (range = false) => {
+        const { from, to } = v.state.selection.main;
+        return range
+          ? { from, to, text: v.state.sliceDoc(from, to) }
+          : v.state.sliceDoc(from, to);
+      };
+    if (editRef)
+      editRef.current = (base, changes) => {
+        if (!locked && !rows && v.state.doc.toString() === base)
+          v.dispatch({ changes });
+      };
+    return () => {
+      if (selectionRef) selectionRef.current = null;
+      if (editRef) editRef.current = null;
+      v.destroy();
+    };
   }, [
     path,
     !!rows,
@@ -319,6 +340,21 @@ export function Editor({
       effects: EditorView.scrollIntoView(anchor, { y: "center" }),
     });
     v.focus();
-  }, [loc]);
-  return <div className="editor" ref={mount} />;
+  }, [
+    loc,
+    lang,
+    locked,
+    settings.size,
+    settings.tab,
+    settings.tabs,
+    settings.wrap,
+    !!lsp,
+  ]);
+  return (
+    <div
+      className="editor"
+      data-located={loc ? "true" : undefined}
+      ref={mount}
+    />
+  );
 }

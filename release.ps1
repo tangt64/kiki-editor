@@ -29,9 +29,10 @@ try{
  Invoke-KikiCheck go ($flags+@(".cache/release/kiki","."))
  $env:GOOS="windows"
  if($Full){
-   foreach($suite in "review.test.mjs","settings.test.mjs","projects.test.mjs","access.test.mjs","performance.test.mjs","terminal.test.mjs","terminal-ssh.test.cjs","remote.test.cjs","evidence.test.mjs"){
+   foreach($suite in "review.test.mjs","local-session.test.mjs","restart.test.mjs","beta.test.mjs","drafts.test.mjs","maker.test.mjs","studio.test.mjs","playground.test.mjs","coach.test.mjs","settings.test.mjs","projects.test.mjs","storage.test.mjs","access.test.mjs","performance.test.mjs","terminal.test.mjs","terminal-ssh.test.cjs","remote.test.cjs","evidence.test.mjs"){
      Invoke-KikiCheck node @("web/$suite")
    }
+   Invoke-KikiCheck node @("web/evidence.test.mjs","--interactive")
  }
  Invoke-KikiCheck go @("run","./internal/release",$version)
  & .\test-install.ps1 -Archive "dist\KIKI-Editor-Web-$version-windows-amd64.zip" -PriorExecutable $PriorExecutable

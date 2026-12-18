@@ -173,6 +173,9 @@ func (p *project) plan(c command) ([]buildStep, error) {
 			add(bin)
 		}
 		if check {
+			if p.single == "" && p.allowed["go.mod"] {
+				pkg = "./..."
+			}
 			env := list[0].env
 			list = append(list, buildStep{[]string{"go", "vet", pkg}, env}, buildStep{[]string{"go", "test", "-json", "-count=1", pkg}, env})
 		}
@@ -349,8 +352,8 @@ func shellArgs(args []string) string {
 	}
 	return strings.Join(q, " ")
 }
-func (t toolsInfo) sandbox(c command, steps []buildStep) ([]string, error) {
-	script := "set -eu; umask 077; ulimit -t 100; ulimit -f 131072; tar -xf -; mkdir -p build; "
+func sandboxScript(steps []buildStep, cpu string) string {
+	script := "set -eu; umask 077; ulimit -t " + cpu + "; ulimit -f 131072; tar -xf -; mkdir -p build; "
 	for _, step := range steps {
 		args := slices.Clone(step.args)
 		if args[0] == "python" {
@@ -358,8 +361,14 @@ func (t toolsInfo) sandbox(c command, steps []buildStep) ([]string, error) {
 		}
 		script += "env " + shellArgs(append(slices.Clone(step.env), args...)) + "; "
 	}
-	inside := []string{"/bin/sh", "-c", script}
+	return script
+}
+func (t toolsInfo) sandbox(c command, steps []buildStep) ([]string, error) {
+	inside := []string{"/bin/sh", "-c", sandboxScript(steps, "100")}
 	jail := []string{"bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv", "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--tmpfs", "/work", "--chdir", "/work", "--setenv", "PATH", "/usr/local/go/bin:/usr/bin:/bin", "--setenv", "HOME", "/tmp", "--setenv", "GOPROXY", "off", "--setenv", "GOTOOLCHAIN", "local", "--setenv", "GOMAXPROCS", "2"}
+	// Rocky Linux routes /usr/bin/ld through /etc/alternatives. Recreate
+	// just that link inside the sandbox without mounting the host's /etc.
+	jail = append(jail, "--symlink", "/usr/bin/ld.bfd", "/etc/alternatives/ld")
 	jail = append(jail, inside...)
 	switch c.Environment {
 	case "wsl":
@@ -521,6 +530,9 @@ func (p *project) build(ctx context.Context, c command, emit func(string) error)
 			p.resetEvidence(false)
 			p.mu.Unlock()
 			return buildResult{}, err
+		}
+		if p.Execution != nil {
+			p.LastExecution = p.Execution
 		}
 		p.Execution = proof
 		p.Verification = proof.Status
