@@ -9,6 +9,8 @@
 
 ## 내부 베타 반입 이력
 
+2026-12-18 · WEB 42 데모 배포 커밋 7cbf268a2b29d9e4a27eb409db99e339058e2787. Gitea와 GitHub에서 기본 브랜치 main, 배포 시점 main 커밋, 기존 v1.0.0 태그 객체와 대상 일치를 대조했다. 표기 버전 1.0.0 유지, 정식 태그 추가 없음. Linux amd64 빌드의 미커밋 변경 없음과 실행 중 SHA-256 a24d8cac55b6f68a823e7da09006edaf70369ac467398d97019376a2b3b898bf를 확인했다. 이미지 88ad5d4ad0d1, 릴리스 ~/dustbox-releases/kiki-7cbf268. 복구 대상은 localhost/kiki-editor:rollback-dfb37d71c31a 및 kiki-5de83358d5f6 링크다. OCI 이미지 내장 HEALTHCHECK는 지원되지 않아 기존 systemd 감독 스크립트가 주기적으로 상태를 확인한다. Go 검사, 리뷰·저장소·베타 브라우저 테스트, 외부 승인 저장 및 재로그인 다운로드 검증 통과.
+
 2026-12-18 · WEB 42 승인 후 중복 취소 409 수정 데모. c815df28d054 이후 미커밋 개발본, 표시 버전 1.0.0 유지. 정식 태그와 원격 동기화 없음. 이미지 dfb37d71c31a, 실행 파일 SHA-256 5de83358d5f6f9dd4794e9abf8beb0e8577073b985d8377191d6fbad57a1ab71, 릴리스 ~/dustbox-releases/kiki-5de83358d5f6. 복구 대상은 localhost/kiki-editor:rollback-ec8e09ab3980과 kiki-411be26143e6 링크다. Edge storage·beta 및 외부 취소·승인·다운로드 검증 통과.
 
 2026-12-18 · editor.dustbox.kr 데모 전용 업데이트. c815df28d054 이후 미커밋 개발본으로 WEB 42와 데모용 안내를 반영했다. 표기 버전 1.0.0 유지, 정식 태그 발행 및 원격 동기화 없음. 기존 런타임에 Linux amd64 실행 파일을 교체했다. 이미지 ec8e09ab3980, 실행 파일 SHA-256 411be26143e6264a9a2f88cd896ce8361a0239390591f10940bae1ba1950d536, 릴리스 ~/dustbox-releases/kiki-411be26143e6. 복구 시 서비스 중지 후 localhost/kiki-editor:rollback-7a431f178632를 localhost/kiki-editor:dustbox로 다시 태그하고 이전 kiki-7a431f178632 링크로 전환한 뒤 기동한다. 외부 승인 업로드 및 재로그인 다운로드 일치 확인. 저장 후 부가 요청 409는 PROGRESS.md 참조.
