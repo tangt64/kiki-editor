@@ -9,7 +9,7 @@
 
 ## 내부 베타 반입 이력
 
-2026-12-18 · WEB 43~44 데모 개발본. e4a00662289a 이후 로컬 변경을 포함한다. 표시 버전 1.0.0 유지, 정식 태그 및 원격 동기화 미실시. 이미지 96e7fdfe848c, 릴리스 ~/dustbox-releases/kiki-716395bb53df, 실행 파일 SHA-256 716395bb53df4feb577fede08d4704ddd9130ebebf4e82de2092a558cefe41d2. 임시 발급과 데모 관리자 활성화, 외부 Edge 로그인·파일·관리 권한·만료 검증 완료. 복구 시 서비스 정지 후 localhost/kiki-editor:rollback-88ad5d4ad0d1을 localhost/kiki-editor:dustbox로 다시 태그하고 kiki-7cbf268 링크로 전환한다. KIKI_TRIALS 설정을 해제한 후 기동한다. 재시작 시 임시 계정과 임시 파일이 소멸한다.
+2026-12-18 · WEB 43~44 데모 개발본. 배포 후 소스와 검증 기록을 114b92d1b9907c7945ef761b6bed955e80868c39에 커밋했다. Gitea와 GitHub의 기본 브랜치 main과 해당 커밋 일치를 확인했다. 표시 버전 1.0.0과 기존 v1.0.0 태그를 유지했다. 이미지 96e7fdfe848c, 릴리스 ~/dustbox-releases/kiki-716395bb53df, 실행 파일 SHA-256 716395bb53df4feb577fede08d4704ddd9130ebebf4e82de2092a558cefe41d2. 임시 발급과 데모 관리자 활성화, 외부 Edge 로그인·파일·관리 권한·만료 검증 완료. 복구 시 서비스 정지 후 localhost/kiki-editor:rollback-88ad5d4ad0d1을 localhost/kiki-editor:dustbox로 다시 태그하고 kiki-7cbf268 링크로 전환한다. KIKI_TRIALS 설정을 해제한 후 기동한다. 재시작 시 임시 계정과 임시 파일이 소멸한다.
 
 2026-12-18 · WEB 42 데모 배포 커밋 7cbf268a2b29d9e4a27eb409db99e339058e2787. Gitea와 GitHub에서 기본 브랜치 main, 배포 시점 main 커밋, 기존 v1.0.0 태그 객체와 대상 일치를 대조했다. 표기 버전 1.0.0 유지, 정식 태그 추가 없음. Linux amd64 빌드의 미커밋 변경 없음과 실행 중 SHA-256 a24d8cac55b6f68a823e7da09006edaf70369ac467398d97019376a2b3b898bf를 확인했다. 이미지 88ad5d4ad0d1, 릴리스 ~/dustbox-releases/kiki-7cbf268. 복구 대상은 localhost/kiki-editor:rollback-dfb37d71c31a 및 kiki-5de83358d5f6 링크다. OCI 이미지 내장 HEALTHCHECK는 지원되지 않아 기존 systemd 감독 스크립트가 주기적으로 상태를 확인한다. Go 검사, 리뷰·저장소·베타 브라우저 테스트, 외부 승인 저장 및 재로그인 다운로드 검증 통과.
 
