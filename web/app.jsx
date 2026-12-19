@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
+import Admin from "./admin";
 import {
   Search,
   PanelLeft,
@@ -1591,6 +1592,7 @@ function Stream({ data }) {
   return <Editor path={data.Path} rows={rows} follow locked />;
 }
 createRoot(document.getElementById("root")).render(
+  document.documentElement.hasAttribute("data-trial") && location.hash === "#admin" ? <Admin /> :
   document.documentElement.hasAttribute("data-playground") ? (
     <Standalone call={call} />
   ) : (

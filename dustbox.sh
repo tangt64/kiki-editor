@@ -19,6 +19,16 @@ probe() {
  podman exec "$KIKI_NAME" curl --unix-socket /run/kiki/editor.sock --noproxy '*' -fsS --max-time 4 http://editor.dustbox.kr/ >/dev/null
 }
 case ${1:-help} in
+ admin-key)
+   dir=$KIKI_DATA/admin
+   test -d "$dir"
+   key=$(openssl rand -hex 32)
+   digest=$(printf '%s' "$key" | sha256sum)
+   tmp=$(mktemp "$dir/.dashboard.XXXXXXXX")
+   printf '%s %s\n' "$(($(date +%s)+900))" "${digest%% *}" > "$tmp"
+   mv -fT "$tmp" "$dir/.dashboard"
+   printf '%s\n' "$key" ;;
+ revoke-key) rm -f -- "$KIKI_DATA/admin/.dashboard" ;;
  admin) exec bash preview.sh "$@" ;;
  check) probe; podman exec "$relay" nginx -t -c /run/kiki/relay.conf ;;
  stop) podman rm -f --ignore "$relay" "$KIKI_NAME" ;;
@@ -31,6 +41,10 @@ case ${1:-help} in
      fi
    done ;;
  run)
+   trials=()
+   if [[ ${KIKI_TRIALS:-0} == 1 ]]; then
+     trials=(--tmpfs /trials:rw,noexec,nosuid,nodev,size=64m,mode=1777 --env KIKI_TRIAL_DIR=/trials)
+   fi
    bash preview.sh admin list >/dev/null
    mkdir -p "$sock"
    [[ ! -L $sock && -O $sock && -d $KIKI_DATA/private && -d $KIKI_DATA/admin/workspaces ]]
@@ -42,6 +56,7 @@ case ${1:-help} in
      --memory=1g --memory-swap=1g --pids-limit=128 --env GOMAXPROCS=1 \
      --env KIKI_CONTAINER_ORIGIN=https://editor.dustbox.kr --env KIKI_EDITOR_SOCKET=/run/kiki/editor.sock \
      --env KIKI_BETA_STORAGE_MIB="$quota" \
+     "${trials[@]}" \
      -v "$sock:/run/kiki:rw,z" -v "$KIKI_DATA/admin:/admin:ro,z" \
      -v "$KIKI_DATA/admin/workspaces:/admin/workspaces:rw,z" \
      -v "$KIKI_DATA/private:/admin/.kiki-private:rw,Z" \

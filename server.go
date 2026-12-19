@@ -94,6 +94,9 @@ func webHandler(p *project, host, key string, recovery *localResume) http.Handle
 				attrs := "<html data-shared "
 				if w.Header().Get("X-Kiki-Beta") == "1" {
 					attrs += "data-beta "
+					if w.Header().Get("X-Kiki-Trial") == "1" {
+						attrs += "data-trial "
+					}
 				}
 				b = bytes.Replace(b, []byte("<html "), []byte(attrs), 1)
 			}

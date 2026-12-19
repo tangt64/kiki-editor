@@ -41,6 +41,7 @@ async function start() {
     windowsHide: true,
     env: {
       ...process.env,
+      KIKI_TRIAL_DIR: dir,
       KIKI_BETA_IMAGE: live ? process.env.KIKI_BETA_IMAGE : "",
     },
   });
@@ -123,6 +124,47 @@ try {
     const click = (name) =>
       p.getByRole("button", { name, exact: true }).click();
     const field = (name) => p.getByLabel(name, { exact: true });
+    await p.goto(origin);
+    await click("임시 계정 발급받기");
+    await p.getByText("비밀번호 보기", { exact: true }).waitFor();
+    const trialUser = await field("계정").inputValue();
+    const trialPassword = await field("비밀번호").inputValue();
+    assert(trialUser.startsWith("trial-") && trialPassword.length >= 20);
+    assert.equal(await field("비밀번호").getAttribute("type"), "password");
+    await click("비밀번호 보기");
+    assert.equal(await field("비밀번호").getAttribute("type"), "text");
+    await click("로그인");
+    await p
+      .locator("header")
+      .getByText(/임시 ·/)
+      .waitFor();
+    assert.equal((await api(a, "state")).status, 200);
+    await click("프로젝트 및 Git");
+    await p
+      .locator(".fileShelf")
+      .getByText(/4.0 MiB/)
+      .waitFor();
+    await click("새 파일");
+    await field("저장소 이름").fill("trial.txt");
+    await click("생성 내용 확인");
+    await click("승인 후 생성");
+    await p.locator(".fileShelf").waitFor({ state: "hidden" });
+    await click("로그아웃");
+    await field("계정").fill(trialUser);
+    await field("비밀번호").fill(trialPassword);
+    await click("로그인");
+    await click("프로젝트 및 Git");
+    await p
+      .locator(".fileShelf")
+      .getByRole("button", { name: "trial.txt", exact: true })
+      .waitFor();
+    assert(!(await (await api(a, "state")).json()).Files.includes("trial.txt"));
+    await click("닫기");
+    await click("로그아웃");
+    await field("계정").waitFor();
+    console.log(
+      "PASS trial issuance, re-login, quota, invitation continuity and isolation",
+    );
     let firstLogin = true;
     async function open() {
       await p.goto(origin);
@@ -131,7 +173,10 @@ try {
       await field("비밀번호").fill(password);
       assert.equal(await field("프로젝트").inputValue(), "demo");
       await click("로그인");
-      await p.locator("header .brand").getByText("데모용", { exact: true }).waitFor();
+      await p
+        .locator("header .brand")
+        .getByText("데모용", { exact: true })
+        .waitFor();
       await click("프로젝트 및 Git");
       const space = p.locator(".fileShelf");
       await space.getByText(/64.0 MiB/).waitFor();
@@ -202,6 +247,16 @@ try {
     assert.deepEqual((await (await api(b, "designList")).json()) || [], []);
     await stop();
     await start();
+    assert.equal(
+      (
+        await request("login", {
+          User: trialUser,
+          Password: trialPassword,
+          Project: "demo",
+        })
+      ).status,
+      401,
+    );
     await open();
     await click("설계 보관함");
     await click("열기");

@@ -56,7 +56,11 @@ func (p *project) room(growth int64) error {
 	if e != nil {
 		return errors.New("저장소 사용량 확인 실패")
 	}
-	if total+growth > quotaBytes() {
+	limit := quotaBytes()
+	if p.StorageLimit > 0 {
+		limit = min(limit, p.StorageLimit)
+	}
+	if total+growth > limit {
 		return quotaFull
 	}
 	return nil

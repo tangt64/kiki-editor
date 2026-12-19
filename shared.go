@@ -55,6 +55,7 @@ func printHash() {
 }
 
 type accessSession struct {
+	trial      *trialAccount
 	previewRun bool
 	portal     *portalSession
 	auditDir   string
@@ -110,6 +111,8 @@ func (s *accessSession) permit(c command) bool {
 }
 
 type gateway struct {
+	dashboard          adminBoard
+	trials             trialPool
 	host, file, origin string
 	mu                 sync.Mutex
 	sessions           map[string]*accessSession
@@ -239,6 +242,9 @@ func (g *gateway) register(s *accessSession) string {
 				p.closeLinks()
 				p.root.Close()
 			}
+			if s.trial != nil {
+				g.trials.release(s.trial)
+			}
 		}()
 		ticker := time.NewTicker(2 * time.Second)
 		defer ticker.Stop()
@@ -264,14 +270,32 @@ func (g *gateway) login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "busy", 429)
 		return
 	}
-	var in struct{ User, Password, Project string }
+	var in struct {
+		User, Password, Project string
+		IssueTrial              bool
+	}
 	deny := func() { http.Error(w, "로그인 정보와 프로젝트 권한을 확인하세요", 401) }
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&in) != nil {
 		deny()
 		return
 	}
 	cfg, version, e := g.config()
+	if in.IssueTrial {
+		if e != nil || !cfg.Beta || !g.trials.enabled() || r.Header.Get("Origin") != g.origin || r.Header.Get("X-Kiki") != "login" {
+			http.Error(w, "발급 불가", 403)
+			return
+		}
+		g.trials.issue(w, cfg)
+		return
+	}
 	a, exists := cfg.Accounts[in.User]
+	var trial *trialAccount
+	if e == nil && cfg.Beta && !exists {
+		trial = g.trials.lookup(in.User)
+		if trial != nil {
+			a, exists = trial.account, true
+		}
+	}
 	salt, _, ok := strings.Cut(a.Hash, ".")
 	key := passwordKey(in.Password, salt)
 	assigned, found := a.Projects[in.Project]
@@ -316,8 +340,19 @@ func (g *gateway) login(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithDeadline(context.Background(), grant.ExpiresAt)
 	s := &accessSession{ctx: ctx, cancel: cancel, grant: grant, version: version}
 	private := filepath.Join(home, ".kiki-private", fmt.Sprintf("%x", sha256.Sum256([]byte(in.User))))
+	if trial != nil {
+		if !g.trials.acquire(trial) {
+			cancel()
+			http.Error(w, "busy", 429)
+			return
+		}
+		private = filepath.Join(trial.dir, "private")
+	}
 	p, e := openProject(root, false, &project{access: s, private: private})
 	if e != nil {
+		if trial != nil {
+			g.trials.release(trial)
+		}
 		cancel()
 		deny()
 		return
@@ -327,6 +362,10 @@ func (g *gateway) login(w http.ResponseWriter, r *http.Request) {
 	if cfg.Beta {
 		p.Beta = true
 		p.StorageLimit = quotaBytes()
+		if trial != nil {
+			p.StorageLimit = min(p.StorageLimit, 4<<20)
+			s.trial = trial
+		}
 		s.previewRun = a.Run && s.allowed(lab.Propose) && os.Getenv("KIKI_BETA_IMAGE") != ""
 		p.PreviewRun = s.previewRun
 	}
@@ -339,7 +378,7 @@ func (g *gateway) login(w http.ResponseWriter, r *http.Request) {
 		r.Header.Set("X-Kiki", sessionKey)
 		original.ServeHTTP(w, r)
 	})
-	json.NewEncoder(w).Encode(map[string]any{"Key": g.register(s), "Scope": grant.Scope, "Expires": grant.ExpiresAt, "Permissions": grant.Permissions})
+	json.NewEncoder(w).Encode(map[string]any{"Key": g.register(s), "Scope": grant.Scope, "Expires": grant.ExpiresAt, "Permissions": grant.Permissions, "Trial": trial != nil})
 }
 func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -352,6 +391,9 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
 			if cfg, _, e := g.config(); e == nil && cfg.Beta {
 				w.Header().Set("X-Kiki-Beta", "1")
+				if g.trials.enabled() {
+					w.Header().Set("X-Kiki-Trial", "1")
+				}
 			}
 		}
 		handler(nil, g.host, "").ServeHTTP(w, r)
@@ -376,6 +418,10 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/login" {
 		g.login(w, r)
+		return
+	}
+	if r.URL.Path == "/api" && strings.HasPrefix(r.Header.Get("X-Kiki"), "admin:") {
+		g.adminAPI(w, r)
 		return
 	}
 	g.mu.Lock()

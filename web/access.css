@@ -14,6 +14,17 @@
   background: white;
   border: 0;
 }
+.trialAccess {
+  display: grid;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--edge);
+  line-height: 1.5;
+}
+.trialAccess .btn {
+  justify-content: center;
+  color: var(--yellow, #ffd34e);
+}
 .accessPage {
   height: 100dvh;
   background: var(--base);

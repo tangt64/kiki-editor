@@ -1,0 +1,67 @@
+.adminDesk {
+  height: 100dvh;
+  overflow: auto;
+  background: var(--base);
+}
+.adminWrap {
+  max-width: 1150px;
+  margin: auto;
+  padding: 24px clamp(14px, 4vw, 60px) 56px;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.adminLine,
+.adminStats small {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.adminStats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+}
+.adminStats > div,
+.adminTable {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  overflow: auto;
+}
+.adminStats > div,
+.adminTable p {
+  padding: 20px;
+}
+.adminStats b {
+  display: block;
+  font-size: 26px;
+  margin-top: 12px;
+}
+.adminDesk h2 {
+  font-size: 17px;
+  margin: 10px 0 0;
+}
+.adminDesk table {
+  border-collapse: collapse;
+  width: 100%;
+  white-space: nowrap;
+  text-align: left;
+}
+.adminDesk :is(th, td) {
+  padding: 13px;
+  border-bottom: 1px solid var(--edge);
+}
+.adminDesk th {
+  color: var(--dim);
+  font-size: 13px;
+}
+.adminDesk [aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.accessPage a {
+  color: var(--dim);
+  text-align: center;
+}

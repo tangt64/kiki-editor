@@ -56,6 +56,7 @@ export function ConnectionError({ error, retry }) {
 }
 
 const beta = document.documentElement.hasAttribute("data-beta");
+const trials = beta && document.documentElement.hasAttribute("data-trial");
 export const shared = document.documentElement.hasAttribute("data-shared");
 export let key = shared ? "" : location.hash.slice(1);
 export let identity = null;
@@ -179,6 +180,19 @@ export function SessionButton() {
           )}
         </>
       )}
+      {identity.Trial && (
+        <small
+          className="yellow"
+          title="만료 전에 필요한 파일을 다운로드하세요"
+        >
+          임시 ·{" "}
+          {new Date(identity.Expires).toLocaleTimeString("ko-KR", {
+            hour: "2-digit",
+            minute: "2-digit",
+          })}{" "}
+          종료
+        </small>
+      )}
       <button
         title={identity.Scope.User + " · " + identity.Scope.Project}
         aria-label="로그아웃"
@@ -202,6 +216,8 @@ export function SessionButton() {
 }
 export function Access({ children }) {
   const [portal, mode] = useState(!!oneTime),
+    [trial, issued] = useState(null),
+    [visible, reveal] = useState(false),
     [session, set] = useState(null),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
@@ -238,6 +254,17 @@ export function Access({ children }) {
     return (
       <React.Fragment key={String(session.Active)}>{children}</React.Fragment>
     );
+  async function issue() {
+    wait(true);
+    fail("");
+    try {
+      issued(await request("/login", { IssueTrial: true }));
+    } catch (err) {
+      fail("임시 계정을 발급하지 못했습니다. 잠시 후 다시 시도하세요.");
+    } finally {
+      wait(false);
+    }
+  }
   async function login(e) {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(e.currentTarget));
@@ -245,6 +272,8 @@ export function Access({ children }) {
     fail("");
     try {
       const data = await request(portal ? "/lab/exchange" : "/login", body);
+      issued(null);
+      reveal(false);
       oneTime = null;
       key = data.Key;
       identity = data;
@@ -257,7 +286,7 @@ export function Access({ children }) {
   }
   return (
     <div className="accessPage">
-      <form onSubmit={login}>
+      <form onSubmit={login} key={trial?.User || "login"}>
         <div className="row yellow">
           <LockKeyhole /> KIKI Editor
         </div>
@@ -287,27 +316,53 @@ export function Access({ children }) {
         ) : (
           <>
             <small>
-              {beta
-                ? "데모용 환경입니다. 예제 코드로 체험해 보세요. 승인한 변경은 서버에 저장되므로 비밀번호, API 키, 비공개 코드는 입력하지 마세요."
-                : "관리자가 지정한 계정과 프로젝트로 접속하세요."}
+              {trial
+                ? "계정이 발급되었습니다. 다시 로그인하려면 지금 계정과 비밀번호를 따로 보관하세요."
+                : beta
+                  ? "데모용 환경입니다. 예제 코드로 체험해 보세요. 승인한 변경은 서버에 저장되므로 비밀번호, API 키, 비공개 코드는 입력하지 마세요."
+                  : "관리자가 지정한 계정과 프로젝트로 접속하세요."}
             </small>
             <label>
               계정
-              <input name="User" autoFocus autoComplete="username" required />
+              <input
+                name="User"
+                autoFocus
+                defaultValue={trial?.User}
+                readOnly={!!trial}
+                autoComplete={trial ? "off" : "username"}
+                required
+              />
             </label>
             <label>
               비밀번호
               <input
                 name="Password"
-                type="password"
-                autoComplete="current-password"
+                type={visible ? "text" : "password"}
+                defaultValue={trial?.Password}
+                readOnly={!!trial}
+                autoComplete={trial ? "off" : "current-password"}
                 required
               />
             </label>
+            {trial && (
+              <div className="row">
+                <small className="yellow">
+                  {new Date(trial.Until).toLocaleString("ko-KR")} 만료
+                </small>
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => reveal(!visible)}
+                >
+                  {visible ? "숨기기" : "비밀번호 보기"}
+                </button>
+              </div>
+            )}
             <label>
               프로젝트
               <input
                 name="Project"
+                readOnly={!!trial}
                 defaultValue={beta ? "demo" : ""}
                 required
               />
@@ -318,6 +373,31 @@ export function Access({ children }) {
         <button disabled={busy} className="primary">
           {busy ? "확인 중…" : portal ? "읽기 전용으로 연결" : "로그인"}
         </button>
+        {trials && !portal && (
+          <section className="trialAccess">
+            <strong>1시간 임시 계정</strong>
+            <small>
+              개인 예제 공간을 제공합니다. 만료되거나 서버가 재시작되면 파일이
+              사라집니다. 필요한 파일은 미리 다운로드하세요.
+            </small>
+            <button
+              className="btn"
+              type="button"
+              disabled={busy}
+              onClick={
+                trial
+                  ? () => {
+                      issued(null);
+                      reveal(false);
+                      fail("");
+                    }
+                  : issue
+              }
+            >
+              {trial ? "기존 계정으로 로그인하기" : "임시 계정 발급받기"}
+            </button>
+          </section>
+        )}
         {!beta && (
           <button
             className="btn"
