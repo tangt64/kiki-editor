@@ -101,3 +101,10 @@ func openWindow(url string, hook func(webview.WebView)) error {
 	w.Run()
 	return nil
 }
+
+func desktopStartupError(err error) {
+	if errors.Is(err, dialog.Cancelled) {
+		return
+	}
+	dialog.Message("%s", err).Title("KIKI Editor").Error()
+}

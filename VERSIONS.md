@@ -172,3 +172,9 @@ CORE 5~6 비공개 로컬 검증 · 표시 버전 1.0.0. Windows Desktop x64 SHA
 - Linux amd64 압축 파일 SHA-256 `7c4d82eff319e27810ba418af77a7dd73e7507ad0da036d341d25f04540fba49`.
 - Ubuntu 신규 컨테이너 설치·업데이트·롤백과 실제 모델의 변경 제안·요구사항 검토·명시적 승인 저장을 검증했다.
 - GitHub 공개 다운로드 및 Gitea 비공개 다운로드. 프로젝트 사이트는 main의 docs에서 게시한다.
+
+## 커뮤니티 Windows 데스크톱 v1.2.0-beta.1
+
+- v1.2.0-beta.1 주석 태그가 가리키는 Windows x64 베타 배포다. SHA-256은 c6e4ec0aa44b44c73fe3f24c16a559141f130f45b7125a0de85f7dd38b1cd39f.
+- 깨끗한 Windows 11의 WebView2, 한글 IME, 설치·업데이트·롤백과 실제 모델 검토·승인 저장을 확인했다.
+- GitHub 공개와 Gitea 비공개 프리릴리스로 게시하고 프로젝트 사이트에서 베타로 표시한다.

@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-const webVersion = "1.1.0"
+const webVersion = "1.2.0-beta.1"
 
 func main() {
 	version := flag.Bool("version", false, "print KIKI Editor version")
@@ -58,6 +58,10 @@ func main() {
 		return
 	}
 	if *version {
+		if strings.EqualFold(filepath.Base(os.Args[0]), "kiki-desktop.exe") {
+			fmt.Println("KIKI Editor Desktop " + webVersion)
+			return
+		}
 		if ke {
 			fmt.Println("KIKI Editor (ke) " + webVersion)
 			return
@@ -97,7 +101,7 @@ func main() {
 	if *desktop || (flag.NArg() == 0 && strings.EqualFold(filepath.Base(os.Args[0]), "kiki-desktop.exe")) {
 		_ = desktopKey(false)
 		if err := runDesktop(flag.Arg(0), *toolsEnabled); err != nil {
-			fmt.Println(err)
+			desktopStartupError(err)
 		}
 		return
 	}
