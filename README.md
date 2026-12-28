@@ -1,4 +1,6 @@
-# KIKI Editor Web 1.0.0
+# KIKI Editor Web 1.0.1
+
+[다운로드](https://tangt64.github.io/kiki-editor/) · [릴리스](https://github.com/tangt64/kiki-editor/releases/tag/v1.0.1)
 
 한국어 · [English](README.en.md)
 

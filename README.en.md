@@ -1,10 +1,10 @@
 # KIKI Editor
 
-[한국어](README.md) · English
+[한국어](README.md) · English · [Downloads](https://tangt64.github.io/kiki-editor/)
 
 KIKI Editor is a Go-based code editor built around a review-first workflow for coding with language models. The browser editor, terminal UI, and desktop app share the same review engine. You can edit directly, ask a model for changes, inspect the proposed diff, and choose what to save.
 
-The tagged v1.0.0 release provides the web editor. The terminal UI, desktop app, and later validation results below describe development builds.
+The tagged [v1.0.1 release](https://github.com/tangt64/kiki-editor/releases/tag/v1.0.1) provides the web editor. The terminal UI, desktop app, and later validation results below describe development builds.
 
 ## Review workflow
 

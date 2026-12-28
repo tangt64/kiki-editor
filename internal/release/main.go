@@ -35,13 +35,25 @@ func main() {
 	must(os.MkdirAll("dist", 0755))
 	prefix := "dist/KIKI-Editor-Web-" + version + "-"
 	win, linux := prefix+"windows-amd64.zip", prefix+"linux-amd64.tar.gz"
-	docs := []string{"README.md", "TERMINAL_LAB.md", "example.txt", "web/portal-launcher.mjs"}
+	docs := []string{"COMMUNITY.md", "COMMUNITY.en.md", "TERMINAL_LAB.md", "example.txt", "web/portal-launcher.mjs"}
+	packageName := func(path string) string {
+		switch path {
+		case "COMMUNITY.md":
+			return "README.md"
+		case "COMMUNITY.en.md":
+			return "README.en.md"
+		case ".cache/release/kiki":
+			return "kiki"
+		default:
+			return path
+		}
+	}
 	writeFile(win, func(w io.Writer) {
 		z := zip.NewWriter(w)
 		put := func(name string, data []byte) { f, e := z.Create(name); must(e); _, e = f.Write(data); must(e) }
 		for _, name := range append(docs, "setup.ps1", "kiki-web.exe") {
 			b := read(name)
-			put(name, b)
+			put(packageName(name), b)
 			if name == "kiki-web.exe" {
 				put(name+".sha256", fmt.Appendf(nil, "%x\n", sha256.Sum256(b)))
 			}
@@ -53,10 +65,9 @@ func main() {
 		t := tar.NewWriter(gz)
 		for _, path := range append(docs, ".cache/release/kiki") {
 			data := read(path)
-			name := path
+			name := packageName(path)
 			mode := int64(0644)
-			if name == ".cache/release/kiki" {
-				name = "kiki"
+			if name == "kiki" {
 				mode = 0755
 			}
 			must(t.WriteHeader(&tar.Header{Name: name, Mode: mode, Size: int64(len(data))}))

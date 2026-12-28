@@ -538,3 +538,10 @@ editor.dustbox.kr은 초대 전용 데모용 환경이다. 로컬 베타 로그�
 - **Rocky-9 WSL x86_64** — 네이티브 Desktop과 단일 실행 파일 `ke`를 임시 사용자 경로에 설치했다. 바이너리 해시 기준으로 업데이트와 롤백을 확인했고, 잘못된 Desktop 체크섬은 거부됐다. Xvfb에서 GTK/WebKitGTK 데스크톱 창을 확인했으며 실제 PTY에서 설치된 `ke`로 파일 표시와 F10 종료를 확인했다. 설치본의 웹 모드에서 업데이트 후 검토 복구와 원본 변경 후 충돌 거부를 확인했다.
 - 검증 로그는 `.cache/core56-windows-gates.log`, `.cache/core56-sftp.log`, `.cache/core56-ssh-pty.log`, `.cache/core56-linux.log`, `.cache/core56-linux-sftp.log`에 기록했다. Rocky-9의 기본 Node 16에서는 Playwright 브라우저 검사를 실행할 수 없어 Linux에서는 SSH 전용 검사를 분리했다. 검증 대상은 로컬 Windows 및 WSL이다. 별도 Linux 기기·배포판, 물리 IME, 외부 운영 SSH·포털 및 상용 모델은 이 회차에서 검증하지 않았다.
 - GitHub 기본 [한국어 README](README.md)와 [영문 README](README.en.md)에 양방향 언어 링크를 추가했다.
+
+## 커뮤니티 웹 1.0.1
+
+- Windows x64 ZIP과 Linux amd64 tar.gz, SHA-256 목록, 한·영 릴리스 노트를 준비했다.
+- Windows에서 1.0.0 설치, 1.0.1 업데이트, 검토 복구, 1.0.0 롤백, 재업데이트, 사용자 데이터를 유지하는 제거와 손상된 체크섬 거부를 확인했다.
+- Rocky-9 WSL에서 패키지의 실행 권한, 로컬 웹/API, 검토 폐기와 원본 보존, 1.0.0 → 1.0.1 → 1.0.0 → 1.0.1 전환과 미승인 검토 복구를 확인했다.
+- 배포 대상은 기존 양쪽 main에서 분기한 웹 커뮤니티 패키지다.

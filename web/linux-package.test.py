@@ -18,7 +18,7 @@ root.mkdir(exist_ok=True)
 with tempfile.TemporaryDirectory(dir=root) as work:
     folder = Path(work).resolve()
     with tarfile.open(archive) as tar:
-        assert set(tar.getnames()) == {"kiki","example.txt","README.md","TERMINAL_LAB.md","web/portal-launcher.mjs"}
+        assert set(tar.getnames()) == {"kiki","example.txt","README.md","README.en.md","TERMINAL_LAB.md","web/portal-launcher.mjs"}
         for member in tar:
             assert member.isfile()
             target = folder / member.name
