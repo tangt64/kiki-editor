@@ -178,3 +178,9 @@ CORE 5~6 비공개 로컬 검증 · 표시 버전 1.0.0. Windows Desktop x64 SHA
 - v1.2.0-beta.1 주석 태그가 가리키는 Windows x64 베타 배포다. SHA-256은 c6e4ec0aa44b44c73fe3f24c16a559141f130f45b7125a0de85f7dd38b1cd39f.
 - 깨끗한 Windows 11의 WebView2, 한글 IME, 설치·업데이트·롤백과 실제 모델 검토·승인 저장을 확인했다.
 - GitHub 공개와 Gitea 비공개 프리릴리스로 게시하고 프로젝트 사이트에서 베타로 표시한다.
+
+## Linux 데스크톱 v1.2.0-beta.2
+
+- 공개 기준은 Windows 데스크톱 v1.2.0-beta.1이다. Linux x64 tar.gz SHA-256은 71a2b8e57baa33b481fba3f39bd053a7e3c96f84b7380609470f040dedadb297.
+- 깨끗한 Ubuntu 24.04에서 X11·Wayland·IBus 한글 입력과 설치·업데이트·롤백을 검증했다.
+- GitHub 공개와 Gitea 비공개 프리릴리스로 배포한다.

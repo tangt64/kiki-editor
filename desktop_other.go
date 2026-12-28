@@ -1,4 +1,4 @@
-//go:build !windows
+//go:build !windows && !linux
 
 package main
 
@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-var desktopErr = errors.New("Windows용 데스크톱에서 지원합니다")
+var desktopErr = errors.New("Windows와 Linux에서 데스크톱을 지원합니다")
 
 func desktopKey(bool) error         { return desktopErr }
 func desktopWindow(string) error    { return desktopErr }
