@@ -1,4 +1,4 @@
-// Command release creates web-only packages from an explicit distribution list.
+// Command release creates web-only packages and the ke terminal package from explicit distribution lists.
 package main
 
 import (
@@ -28,11 +28,15 @@ func writeFile(path string, fill func(io.Writer)) {
 	must(os.Rename(file.Name(), path))
 }
 func main() {
-	if len(os.Args) != 2 || strings.ContainsAny(os.Args[1], "/\\") {
-		panic("release VERSION")
+	if (len(os.Args) != 2 && !(len(os.Args) == 3 && os.Args[2] == "ke")) || strings.ContainsAny(os.Args[1], "/\\") {
+		panic("release VERSION [ke]")
 	}
 	version := os.Args[1]
 	must(os.MkdirAll("dist", 0755))
+	if len(os.Args) == 3 {
+		packageKE(version)
+		return
+	}
 	prefix := "dist/KIKI-Editor-Web-" + version + "-"
 	win, linux := prefix+"windows-amd64.zip", prefix+"linux-amd64.tar.gz"
 	docs := []string{"COMMUNITY.md", "COMMUNITY.en.md", "TERMINAL_LAB.md", "example.txt", "web/portal-launcher.mjs"}
@@ -84,4 +88,38 @@ func main() {
 			fmt.Println(path)
 		}
 	})
+}
+
+func packageKE(version string) {
+	prefix := "dist/KIKI-Editor-ke-" + version + "-"
+	archive := prefix + "linux-amd64.tar.gz"
+	binary := read("dist/ke")
+	writeFile(archive, func(w io.Writer) {
+		gz := gzip.NewWriter(w)
+		t := tar.NewWriter(gz)
+		files := []struct {
+			name string
+			mode int64
+			data []byte
+		}{
+			{"ke", 0755, binary},
+			{"ke.sha256", 0644, fmt.Appendf(nil, "%x\n", sha256.Sum256(binary))},
+			{"install-ke.sh", 0755, []byte(strings.ReplaceAll(string(read("install-ke.sh")), "\r\n", "\n"))},
+			{"README.md", 0644, read("KE.md")},
+			{"README.en.md", 0644, read("KE.en.md")},
+			{"example.txt", 0644, read("example.txt")},
+		}
+		for _, file := range files {
+			must(t.WriteHeader(&tar.Header{Name: file.name, Mode: file.mode, Size: int64(len(file.data))}))
+			_, err := t.Write(file.data)
+			must(err)
+		}
+		must(t.Close())
+		must(gz.Close())
+	})
+	writeFile(prefix+"SHA256SUMS.txt", func(w io.Writer) {
+		_, err := fmt.Fprintf(w, "%x  %s\n", sha256.Sum256(read(archive)), filepath.Base(archive))
+		must(err)
+	})
+	fmt.Println(archive)
 }

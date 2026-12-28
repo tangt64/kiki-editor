@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-const webVersion = "1.0.1"
+const webVersion = "1.1.0"
 
 func main() {
 	version := flag.Bool("version", false, "print KIKI Editor version")
@@ -37,6 +37,10 @@ func main() {
 	days := flag.Int("beta-days", 7, "preview invitation lifetime in days")
 	demo := flag.Bool("demo", false, "create a new example project")
 	flag.Parse()
+	ke := filepath.Base(os.Args[0]) == "ke"
+	if ke && !*gui && !*desktop {
+		*tui = true
+	}
 	if *admin != "" {
 		if e := betaAdmin(*shared, *admin, *user, *days, os.Stdin, os.Stdout); e != nil {
 			log.Fatal(e)
@@ -54,6 +58,10 @@ func main() {
 		return
 	}
 	if *version {
+		if ke {
+			fmt.Println("KIKI Editor (ke) " + webVersion)
+			return
+		}
 		fmt.Println("KIKI Editor Web " + webVersion)
 		return
 	}
@@ -98,6 +106,12 @@ func main() {
 		return
 	}
 	path, e := filepath.EvalSymlinks(flag.Arg(0))
+	if ke && *tui && os.IsNotExist(e) {
+		path, e = openNewTerminalFile(flag.Arg(0))
+	}
+	if ke && e != nil {
+		log.Fatal(e)
+	}
 	if e != nil {
 		panic(e)
 	}

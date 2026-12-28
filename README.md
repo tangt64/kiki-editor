@@ -1,6 +1,6 @@
-# KIKI Editor Web 1.0.1
+# KIKI Editor
 
-[다운로드](https://tangt64.github.io/kiki-editor/) · [릴리스](https://github.com/tangt64/kiki-editor/releases/tag/v1.0.1)
+[다운로드](https://tangt64.github.io/kiki-editor/) · [웹 v1.0.1](https://github.com/tangt64/kiki-editor/releases/tag/v1.0.1) · [ke v1.1.0](https://github.com/tangt64/kiki-editor/releases/tag/v1.1.0) · [터미널 설치 안내](KE.md)
 
 한국어 · [English](README.en.md)
 

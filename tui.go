@@ -11,22 +11,50 @@ import (
 	"os/exec"
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 )
 
 type consoleUI struct {
-	p                                   *project
-	width, height, index, block, offset int
-	mode, note, base, preview           string
-	input                               textarea.Model
-	cancel                              context.CancelFunc
-	events                              chan tea.Msg
+	recoveryPath                         string
+	recoveryLock                         *os.File
+	recovery                             tuiRecovery
+	recoveryPending, discardRecovery     bool
+	recoveryDigest                       [32]byte
+	toolLog                              string
+	gitView                              repoView
+	gitPath, gitDiff                     string
+	gitBase, gitCommand                  string
+	tabs                                 map[string]tuiTab
+	reviewFile                           int
+	scope                                map[string]bool
+	fileFilter                           string
+	secretInput                          string
+	renameFrom                           string
+	autoReview                           bool
+	requirements, lastAction, lastPrompt string
+	retryAction, retryPrompt             string
+	started                              time.Time
+	stopping                             bool
+	originView                           bool
+	elapsed                              time.Duration
+	pad                                  *terminalBuffer
+	panel, query, replacement            string
+	pick                                 int
+	direct, compare, hideNumbers, mono   bool
+	p                                    *project
+	width, height, index, block, offset  int
+	mode, note, base, preview            string
+	input                                textarea.Model
+	cancel                               context.CancelFunc
+	events                               chan tea.Msg
 }
 type completed struct {
 	err     error
 	message string
 }
 type fragment string
+type tuiClock time.Time
 type shellExit struct{ err error }
 
 var syntaxWord = regexp.MustCompile(`"[^"]*"|//.*|\b(package|import|const|func|var|return|if|else|for|type|struct|switch|case|class|def|function|let|true|false|nil|null)\b|\b[0-9]+\b`)
@@ -38,34 +66,73 @@ func runTUI(path string, enabled bool) error {
 	}
 	defer p.root.Close()
 	p.Tools = findTools(enabled && !p.ReadOnly)
-	if len(p.Files) == 0 {
-		return fmt.Errorf("편집 가능한 파일 없음")
+	m := newTerminal(p)
+	m.enableRecovery()
+	if m.recoveryLock != nil {
+		defer m.recoveryLock.Close()
 	}
-	m := &consoleUI{p: p, width: 80, height: 24}
-	m.load()
 	_, e = tea.NewProgram(m, tea.WithAltScreen()).Run()
 	return e
 }
+func newTerminal(p *project) *consoleUI {
+	m := &consoleUI{p: p, width: 80, height: 24, pad: newBuffer(""), tabs: map[string]tuiTab{}}
+	m.load()
+	if p.single == "" {
+		m.panel = "files"
+	}
+	return m
+}
 func (m *consoleUI) load() {
-	m.offset = 0
+	if len(m.p.Files) == 0 {
+		return
+	}
 	v, e := m.p.read(m.p.Files[m.index])
-	m.base = v
 	if e != nil {
 		m.note = e.Error()
+		return
 	}
+	m.offset = 0
+	m.base = v
+	if m.pad != nil {
+		m.pad = newBuffer(v)
+	}
+	m.direct, m.compare = false, false
+	m.retryAction, m.retryPrompt, m.requirements = "", "", ""
 }
-func (m *consoleUI) Init() tea.Cmd { return nil }
+func (m *consoleUI) Init() tea.Cmd { return m.tick() }
 func (m *consoleUI) wait() tea.Msg { return <-m.events }
 func (m *consoleUI) start(action string) tea.Cmd {
 	p := m.p
 	path := p.Files[m.index]
 	c := command{Action: action, Version: p.Version, Text: m.input.Value(), Paths: []string{path}, Bases: map[string]string{path: m.base}, Path: path, Confirmed: true, Choice: p.Candidate}
+	if action == "ask" && len(m.scope) > 0 {
+		c.Paths = nil
+		c.Bases = map[string]string{}
+		for _, name := range p.Files {
+			if m.scope[name] {
+				c.Paths = append(c.Paths, name)
+				if tab, ok := m.tabs[name]; ok {
+					c.Bases[name] = tab.base
+				}
+			}
+		}
+		c.Bases[path] = m.base
+	}
 	if action == "audit" && c.Text == "" {
 		c.Text = "요구사항 충족 및 경계값 검토"
 	}
+	if action == "audit" {
+		m.requirements = c.Text
+	}
+	m.lastAction, m.lastPrompt = action, c.Text
+	m.retryAction, m.retryPrompt = "", ""
+	m.started = time.Now()
+	m.elapsed = 0
+	m.stopping = false
+	m.originView = false
 	if action == "verify" {
 		c.Environment = m.input.Value()
-		c.Path = p.Review[0].Path
+		c.Path = p.Review[m.reviewFile].Path
 	}
 	if action == "build" || action == "run" || action == "checktest" {
 		c.Environment = "local"
@@ -90,18 +157,40 @@ func (m *consoleUI) start(action string) tea.Cmd {
 		var e error
 		note := ""
 		switch action {
+		case "model-check":
+			_, e = modelRequest(ctx, "", "Reply with OK.", nil, "Connection check. Reply only OK.", p.Model, nil)
+			if e == nil {
+				note = "모델 연결 확인 완료"
+			}
 		case "audit":
 			_, e = p.audit(ctx, c)
 		case "verify", "build", "run", "checktest":
 			var res buildResult
 			res, e = p.build(ctx, c, emit)
-			note = res.Log
+			note = fmt.Sprintf("결과 · 성공 %t · %d ms\n%s", res.OK, res.Duration, res.Log)
 		default:
-			e = p.generate(ctx, c, func(t token) error { return emit(t.Delta) })
+			lastPath := ""
+			e = p.generate(ctx, c, func(t token) error {
+				if lastPath != t.Path {
+					lastPath = t.Path
+					if err := emit(fmt.Sprintf("\n%s\n", t.Path)); err != nil {
+						return err
+					}
+				}
+				return emit(t.Delta)
+			})
 		}
 		m.events <- completed{e, note}
 	}()
 	return m.wait
+}
+func (m *consoleUI) tick() tea.Cmd {
+	return tea.Tick(time.Second, func(t time.Time) tea.Msg { return tuiClock(t) })
+}
+func (m *consoleUI) automaticAudit() tea.Cmd {
+	m.checkpoint()
+	m.edit("audit", m.requirements)
+	return m.start("audit")
 }
 func (m *consoleUI) edit(mode, value string) tea.Cmd {
 	m.mode = mode
@@ -116,8 +205,19 @@ func (m *consoleUI) edit(mode, value string) tea.Cmd {
 	return m.input.Focus()
 }
 func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	defer func() {
+		if m.mode != "busy" {
+			m.checkpoint()
+		}
+	}()
 	p := m.p
 	switch v := msg.(type) {
+	case tuiClock:
+		if m.mode == "busy" {
+			m.elapsed = time.Since(m.started)
+			return m, m.tick()
+		}
+		return m, m.tick()
 	case shellExit:
 		m.load()
 		if v.err != nil {
@@ -127,7 +227,7 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = v.Width
 		m.height = v.Height
-		if m.mode != "" && m.mode != "busy" {
+		if m.inputMode() {
 			m.input.SetWidth(max(5, v.Width-2))
 			m.input.SetHeight(max(1, v.Height-6))
 		}
@@ -141,27 +241,114 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.mode = ""
 		m.note = v.message
 		m.offset = 0
+		if m.lastAction == "verify" || m.lastAction == "build" || m.lastAction == "run" || m.lastAction == "checktest" {
+			m.toolLog = v.message
+			if v.err != nil {
+				m.toolLog += "\n" + v.err.Error()
+			}
+			m.openPanel("tool-log")
+			m.note = "Enter 오류 위치 · Esc 닫기"
+		}
 		if v.err != nil {
 			m.note = v.err.Error()
+			if m.lastAction == "ask" || m.lastAction == "rewrite" || m.lastAction == "audit" {
+				m.retryAction, m.retryPrompt = m.lastAction, m.lastPrompt
+				if m.lastAction == "rewrite" {
+					m.note += " · F6 재시도"
+				} else {
+					m.note += " · F7 다시 열기"
+				}
+			}
 		} else {
-			m.block = 0
+			if m.lastAction != "audit" && m.lastAction != "verify" {
+				m.block = 0
+				m.reviewFile = 0
+			}
+			if m.lastAction == "audit" {
+				m.note = "AI 검토 완료 · Ctrl+E 근거"
+			}
+			if m.lastAction == "ask" || m.lastAction == "rewrite" {
+				m.requirements = p.Prompt
+				if m.autoReview && m.pad != nil {
+					return m, m.automaticAudit()
+				}
+			}
 		}
 		return m, nil
 	}
 	key, ok := msg.(tea.KeyMsg)
 	k := key.String()
-	if m.mode == "busy" {
-		if k == "esc" || k == "ctrl+c" {
-			m.cancel()
+	if m.recoveryPending && m.panel == "recovery" {
+		if k == "f10" {
+			return m, tea.Quit
+		}
+		if k == "enter" {
+			if err := m.restoreRecovery(); err != nil {
+				m.note = err.Error()
+			}
+		}
+		if k == "D" {
+			m.removeRecovery()
+			m.discardRecovery = false
+			m.panel = "files"
+			if len(p.Files) > 0 && p.single != "" {
+				m.panel = ""
+			}
 		}
 		return m, nil
 	}
-	if m.mode != "" && m.mode != "quit" && m.mode != "override" {
+	if len(p.Files) == 0 && m.mode == "" && k == "f10" {
+		return m, tea.Quit
+	}
+	if m.mode == "busy" {
+		if k == "esc" || k == "ctrl+c" || key.Type == tea.KeyF2 {
+			m.stopping = true
+			m.cancel()
+		}
+		if key.Type == tea.KeyF3 {
+			m.originView = true
+		}
+		if key.Type == tea.KeyF4 {
+			m.originView = false
+		}
+		return m, nil
+	}
+	if m.inputMode() {
+		if m.panel == "scope" {
+			m.scopeKey(key)
+			return m, nil
+		}
+		if m.mode == "ask" && k == "f3" {
+			if m.scope == nil {
+				m.scope = map[string]bool{p.Files[m.index]: true}
+			}
+			m.openPanel("scope")
+			return m, nil
+		}
 		if k == "esc" {
 			m.mode = ""
 			return m, nil
 		}
-		if k == "ctrl+s" {
+		if key.Type == tea.KeyCtrlS || key.Type == tea.KeyF2 {
+			if m.mode == "git-confirm" || m.mode == "git-commit" {
+				err := m.gitApply()
+				m.mode = ""
+				m.gitRefresh()
+				if err != nil {
+					m.note = err.Error()
+				} else {
+					m.note = "Git 작업 완료"
+				}
+				return m, nil
+			}
+			if m.mode == "new-file" || m.mode == "new-folder" || m.mode == "rename-file" {
+				m.fileConfirmed()
+				return m, nil
+			}
+			if m.mode == "model-name" || m.mode == "reviewer-name" || m.mode == "model-endpoint" {
+				m.modelConfirmed()
+				return m, nil
+			}
 			if m.mode == "shell" {
 				name := strings.TrimSpace(m.input.Value())
 				args, e := p.Tools.shellArgs(terminalRequest{Shell: name, Confirmed: true})
@@ -195,10 +382,19 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if !ok {
 		return m, nil
 	}
+	if m.pad != nil && m.mode == "" {
+		k = m.route(key)
+		if k == "" {
+			return m, nil
+		}
+	}
+	if key.Paste {
+		return m, nil
+	}
 	act := func(action, choice string, override bool) {
 		c := command{Action: action, Version: p.Version, Choice: choice, Override: override}
 		if action == "decide" {
-			c.ID = p.Review[0].Blocks[m.block].ID
+			c.ID = p.Review[m.reviewFile].Blocks[m.block].ID
 		}
 		if action == "approve" && !override {
 			if e := p.syntaxGuard(c); e != nil || p.Audit != nil && p.Audit.Blocked {
@@ -213,8 +409,18 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.note = p.Result
 		m.offset = 0
+		m.compare = false
 		if len(p.Review) == 0 {
 			m.block = 0
+			m.reviewFile = 0
+			if action == "reject" && m.direct && k == "resume" {
+				m.direct = false
+				m.note = "초안 편집으로 돌아왔습니다"
+				return
+			}
+			if action == "approve" {
+				m.refreshSavedTabs()
+			}
 			m.load()
 		}
 	}
@@ -224,7 +430,12 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.note = ""
 		if k == "Y" {
 			if mode == "quit" {
+				m.removeRecovery()
 				return m, tea.Quit
+			}
+			if mode == "discard" {
+				act("reject", "", false)
+				return m, nil
 			}
 			act("approve", "", true)
 		}
@@ -233,9 +444,9 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	pending := len(p.Review) > 0
 	switch k {
 	case "q", "ctrl+c":
-		if pending {
+		if pending || m.anyDirty() {
 			m.mode = "quit"
-			m.note = "미검토 변경 폐기 후 종료 Y / 취소 Esc"
+			m.note = "변경 폐기 후 종료 Y / 취소 Esc"
 		} else {
 			return m, tea.Quit
 		}
@@ -251,8 +462,7 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			step = -1
 		}
 		if pending {
-			n := len(p.Review[0].Blocks)
-			m.block = (m.block + n + step) % n
+			m.moveReview(step)
 			m.offset = 0
 		} else {
 			m.index = (m.index + len(p.Files) + step) % len(p.Files)
@@ -266,7 +476,13 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.edit("edit", m.base)
 		}
 		if k == "i" {
-			return m, m.edit("ask", "")
+			prompt := ""
+			if m.retryAction == "ask" {
+				prompt = m.retryPrompt
+			} else {
+				m.scope = map[string]bool{p.Files[m.index]: true}
+			}
+			return m, m.edit("ask", prompt)
 		}
 		if !p.Tools.Enabled {
 			m.note = "-tools 필요"
@@ -287,18 +503,30 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			break
 		}
 		if k == "a" {
-			return m, m.edit("audit", p.Prompt)
+			prompt := p.Prompt
+			if m.requirements != "" {
+				prompt = m.requirements
+			}
+			return m, m.edit("audit", prompt)
 		}
 		if k == "w" {
-			return m, m.edit("rewrite", "")
+			prompt := ""
+			if m.retryAction == "rewrite" {
+				prompt = m.retryPrompt
+			}
+			return m, m.edit("rewrite", prompt)
 		}
 		return m, m.edit("verify", "")
 	case "y", "n":
 		if pending && !p.Final {
+			before := p.Candidate
 			if k == "y" {
 				act("decide", "keep", false)
 			} else {
 				act("decide", "exclude", false)
+			}
+			if m.autoReview && m.requirements != "" && before != p.Candidate {
+				return m, m.automaticAudit()
 			}
 		}
 	case "enter":
@@ -313,7 +541,7 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if p.Final {
 			act("approve", "", false)
 		}
-	case "x":
+	case "x", "resume":
 		if pending {
 			act("reject", "", false)
 		}
@@ -334,26 +562,42 @@ func safeText(s string) string {
 		return r
 	}, s)
 }
+func (m *consoleUI) tint(s, c string) string {
+	if _, off := os.LookupEnv("NO_COLOR"); off || m.mono {
+		return s
+	}
+	return lipgloss.NewStyle().Foreground(lipgloss.Color(c)).Render(s)
+}
 func (m *consoleUI) View() string {
 	p := m.p
-	color := func(s, c string) string {
-		if _, off := os.LookupEnv("NO_COLOR"); off {
-			return s
-		}
-		return lipgloss.NewStyle().Foreground(lipgloss.Color(c)).Render(s)
+	color := m.tint
+	if m.panel != "" {
+		return m.panelView()
+	}
+	if m.pad != nil && (m.mode == "" || m.mode == "quit") && len(p.Review) == 0 {
+		return m.editorView()
 	}
 	width := max(1, m.width-1)
 	cut := func(s string) string { return ansi.Truncate(s, width, "…") }
-	file := p.Files[m.index]
+	file := ""
+	if len(p.Files) > 0 {
+		file = p.Files[m.index]
+	}
 	title := file + " · " + detect(file, m.base)
 	body := m.base
 	help := "↑↓ 파일 e 편집 i 요청 b 빌드 r 실행 t 테스트 ! 셸 q 종료"
 	note := m.note
 	if m.mode == "busy" {
 		body = m.preview
-		help = "Esc 중지"
-		note = "작업 중"
-	} else if m.mode != "" && m.mode != "quit" && m.mode != "override" {
+		if m.originView {
+			body = m.base
+		}
+		help = "F2 중지  F3 원본  F4 응답"
+		note = fmt.Sprintf("%s · %d초 · 원본 유지", map[string]string{"ask": "코드 생성", "rewrite": "재작성", "audit": "AI 검토", "verify": "격리 검사"}[m.lastAction], int(m.elapsed.Seconds()))
+		if m.stopping {
+			note = "중지 요청 중 · 원본 유지"
+		}
+	} else if m.inputMode() {
 		label := map[string]string{"ask": "모델 전송", "edit": "직접 편집", "rewrite": "수정 요청", "audit": "원본·후보와 요구사항 전송", "verify": "격리 환경 입력 (wsl / docker / podman / bwrap / ssh) · 프로젝트 전송", "build": "로컬 빌드 승인", "run": "로컬 실행 승인"}[m.mode]
 		if m.mode == "shell" {
 			label = "사용할 셸 이름 · bash / sh / cmd / powershell / pwsh"
@@ -361,34 +605,51 @@ func (m *consoleUI) View() string {
 		if m.mode == "checktest" {
 			label = "로컬 테스트 실행 승인"
 		}
-		return color(cut("KIKI · "+safeText(title)), "#FFD34E") + "\n" + cut(label) + "\n" + m.input.View() + "\n" + cut("Ctrl+S 확인 · Esc 취소") + "\n" + cut(safeText(note))
+		if m.mode == "ask" {
+			label += " · " + m.scopeLabel()
+		}
+		if m.mode == "rewrite" || m.mode == "audit" {
+			label += fmt.Sprintf(" · 파일 %d개", len(p.Review))
+		}
+		if name := map[string]string{"new-file": "새 파일 경로 (F2 생성)", "new-folder": "새 폴더 경로 (F2 생성)", "rename-file": "새 파일 이름/경로 (F2 변경)", "model-name": "세션 생성 모델 이름", "reviewer-name": "세션 검토 모델 이름", "model-endpoint": "세션 모델 HTTP 주소 (HTTPS 또는 로컬)", "model-check": "F2 모델 연결 검사 · 프로젝트 코드 미전송"}[m.mode]; name != "" {
+			label = name
+		}
+		if m.mode == "git-confirm" {
+			label = "F2 Git " + m.gitCommand + " 확인 · " + m.gitPath
+		}
+		if m.mode == "git-commit" {
+			label = "커밋 메시지 입력 · F2 커밋"
+		}
+		return color(cut("KIKI · "+safeText(title)), "#FFD34E") + "\n" + cut(label) + "\n" + m.input.View() + "\n" + cut("F2 확인 · Ctrl+S 확인 · Esc 취소") + "\n" + cut(safeText(note))
 	} else if len(p.Review) > 0 {
-		d := p.Review[0]
+		d := p.Review[m.reviewFile]
+		file = d.Path
 		if p.Final {
 			body, _ = d.selected()
-			title = "최종 확인 · " + file
-			help = "s 승인 저장 · Esc 뒤로 · x 폐기 · a 리뷰 · v 검증 · w 수정"
+			title = fmt.Sprintf("최종 확인 · 파일 %d/%d · %s", m.reviewFile+1, len(p.Review), file)
+			help = "F2 승인 저장  F3 다시 검토  Esc 뒤로"
 		} else {
 			h := d.Blocks[m.block]
-			title = fmt.Sprintf("승인 대기 %d/%d · %s", m.block+1, len(d.Blocks), file)
-			body = fmt.Sprintf("@@ %d · %s @@\n", h.At+1, h.Decision)
-			for _, v := range h.Old {
-				body += "- " + strings.TrimSuffix(v, "\n") + "\n"
+			title = fmt.Sprintf("승인 대기 %d/%d · 파일 %d/%d · %s", m.block+1, len(d.Blocks), m.reviewFile+1, len(p.Review), file)
+			body = m.diffView(d, h)
+			if note == "" {
+				note = m.decisions(d)
 			}
-			for _, v := range h.New {
-				body += "+ " + strings.TrimSuffix(v, "\n") + "\n"
-			}
-			help = "↑↓ 블록 y 포함 n 제외 Enter 최종 x 폐기 a 리뷰 v 검사 w 수정"
 		}
-		if p.Audit != nil {
+		if p.Audit != nil && !p.Final {
 			for _, a := range p.Audit.Checks {
 				body += "\n" + a.Status + " " + a.Evidence + " " + a.Example
 			}
 		}
-		if note == "" {
-			note = p.Verification
+		if m.mode == "" {
+			if note == "" {
+				note = "승인 전 · 원본 유지"
+			}
+			if p.Verification != "" {
+				note += " · " + p.Verification
+			}
 			if v, e := d.selected(); e == nil {
-				if errs := inspect(detect(file, v), v); len(errs) > 0 && m.mode == "" {
+				if errs := inspect(detect(file, v), v); len(errs) > 0 && m.mode == "" && m.note == "" {
 					note = fmt.Sprintf("문법 오류 %d행 · %s", errs[0].Line, errs[0].Message)
 				}
 			}
@@ -407,27 +668,19 @@ func (m *consoleUI) View() string {
 		line := ""
 		if off+i < len(rows) {
 			line = cut(rows[off+i])
-			if strings.HasPrefix(line, "+ ") {
+			if m.mode != "busy" && !p.Final && !m.compare && strings.HasPrefix(line, "+ ") {
 				line = color(line, "#86DBB3")
-			} else if strings.HasPrefix(line, "- ") {
+			} else if m.mode != "busy" && !p.Final && !m.compare && strings.HasPrefix(line, "- ") {
 				line = color(line, "#FF999B")
 			} else if detect(file, m.base) != "text" {
-				line = syntaxWord.ReplaceAllStringFunc(line, func(word string) string {
-					if word[0] == '"' {
-						return color(word, "#98D6A4")
-					}
-					if word[0] == '/' {
-						return color(word, "#858D9B")
-					}
-					if word[0] >= '0' && word[0] <= '9' {
-						return color(word, "#F2AC78")
-					}
-					return color(word, "#C6A6FD")
-				})
+				line = m.highlight(line)
 			}
 		}
 		out = append(out, line)
 	}
 	notes := strings.Split(strings.TrimSpace(safeText(note)), "\n")
+	if m.pad != nil && m.mode != "busy" && len(p.Review) > 0 {
+		return m.frame(out, notes[len(notes)-1])
+	}
 	return strings.Join(append(out, cut(notes[len(notes)-1]), cut(help), cut("j/k 스크롤 · "+safeText(p.Project))), "\n")
 }
