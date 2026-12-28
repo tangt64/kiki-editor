@@ -1,511 +1,63 @@
 # KIKI Editor
 
-[다운로드](https://tangt64.github.io/kiki-editor/) · [웹 v1.0.1](https://github.com/tangt64/kiki-editor/releases/tag/v1.0.1) · [ke v1.1.0](https://github.com/tangt64/kiki-editor/releases/tag/v1.1.0) · [터미널 설치 안내](KE.md) · [Windows 데스크톱](DESKTOP.md) · [Linux 데스크톱 베타](DESKTOP-LINUX.md)
+[Primary repository](https://git.vlab.dustbox.kr/dustbox/kiki-editor) · [Downloads](https://tangt64.github.io/kiki-editor/) · [Release notes](releases/v1.2.0-beta.2.md)
 
-한국어 · [English](README.en.md)
+The primary repository for KIKI Editor is [dustbox/kiki-editor on Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor). This GitHub repository remains public. Get community packages and checksums from the [Gitea beta release](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/community-v1.2.0-beta.2).
 
-Go 기반 로컬 코드 에디터입니다. 웹에서는 직접 편집하거나 LLM에 작업을 요청하고, 변경 블록을 검토한 뒤 승인한 내용만 저장합니다. 웹 화면과 콘솔은 같은 Go 리뷰 엔진을 사용합니다.
+KIKI Editor is a Go-based code editor built around a review-first workflow for coding with language models. The browser editor, terminal UI, and desktop app share the same review engine. You can edit directly, ask a model for changes, inspect the proposed diff, and choose what to save.
 
-## 로컬 세션 자동 복구
+The tagged [v1.0.1 release](https://github.com/tangt64/kiki-editor/releases/tag/v1.0.1) provides the web editor. The [v1.1.0 release](https://github.com/tangt64/kiki-editor/releases/tag/v1.1.0) provides the standalone terminal editor for Linux amd64. See the [terminal setup guide](KE.en.md). The [v1.2.0-beta.1 release](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.1) provides a [Windows x64 desktop beta package](DESKTOP.en.md). The latest desktop release, [v1.2.0-beta.2](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.2), provides the [Ubuntu 24.04 x64 desktop beta](DESKTOP-LINUX.en.md).
 
-로컬 웹 편집기와 독립 Playground는 처음 한 번 터미널에 출력된 전체 주소로 연결합니다. 브라우저 저장소를 사용할 수 있으면 인증 성공 후 주소에서 세션 키를 지웁니다. 이후 같은 브라우저 프로필에서 같은 로컬 편집기의 기본 주소(`http://127.0.0.1:포트/`)를 다시 열면 최초 인증 후 8시간 동안 자동으로 연결됩니다. 인증 대기 중인 탭은 같은 프로필의 다른 탭에서 전체 주소로 연결하면 다시 시도합니다.
+## Review workflow
 
-- 세션 키는 실행할 때마다 바뀝니다. 브라우저에 보관한 서명된 8시간 복구권으로 새 세션에 연결합니다. 복구권도 인증 정보이므로 공유하지 마세요. 같은 브라우저 프로필을 사용하는 사람도 복구할 수 있습니다. 공용 PC에서는 상단 자물쇠의 **자동 복구 해제**를 누르고 열린 탭도 닫으세요. 해제는 이미 연결된 탭의 권한을 취소하지 않습니다.
-- 재시작할 때는 같은 프로젝트 경로, 포트, 설정 폴더와 도구 권한을 유지하세요. 예를 들어 `kiki-web.exe -port 18305 -gui examples/studio`로 다시 실행하고 이전 탭을 새로고침하거나 기본 주소를 여세요. 복구 시간이 지났거나 다른 브라우저·프로필을 사용하면 전체 주소로 다시 인증합니다. 저장소가 차단된 경우에는 기존 전체 주소를 사용하세요. 전체 주소나 키를 공유하지 마세요.
-- 사용자 설정 폴더의 `local-resume.key`를 보호하세요. 이 키가 바뀌면 이전 초안은 열 수 없습니다. 키를 보관할 수 없거나 설정 폴더가 편집 중인 프로젝트 디렉터리 안에 있으면 재시작 복구가 제한됩니다. 기존 실행별 암호화 버전의 초안은 자동 이전되지 않으니 업데이트 전에 필요한 코드를 보관하세요.
-- 같은 로컬 환경과 브라우저 프로필에서 파일 편집 내용, 검토 후보 직접 수정, Playground A/B 코드와 언어, Studio 설계를 암호화해 마지막 보관 후 8시간 동안 복구합니다. **초안 보관됨** 표시를 확인하고 탭을 닫으세요. 저장 공간 부족이나 다른 탭과의 충돌로 보관에 실패할 수 있습니다.
-- 파일 원본이 달라졌으면 **초안 받기**로 내려받아 비교하세요. 직접 수정은 같은 후보에서 수정 창을 다시 열면 복구됩니다. **자동 복구 해제**는 현재 작업공간의 브라우저 복구권과 초안을 삭제합니다. 서버 메모리의 미보관 검토 후보, 실행 중 작업, 승인 상태는 재시작으로 사라집니다. 공유 로그인, 포털, SSH 터널은 기존 인증 방식을 사용합니다.
+1. Open a file or project and select the files to include in the model request.
+2. Describe the change. The editor streams the proposal and presents the diff for review.
+3. Include or exclude change blocks. Use requirement checks and isolated build and test results to assess the proposal.
+4. Review the assembled result and explicitly approve it to save. Discarded proposals leave the original files intact.
 
-## WEB 42 · 파일 저장소
+The project map provides source search and static dependency references. Model assessments and actual execution results are displayed separately. If an external change conflicts with a saved proposal, the editor preserves the current source and keeps the conflicting proposal available for review.
 
-상단 프로젝트 이름을 누르고 **파일 저장소** 탭을 선택하거나 Ctrl+P에서 **파일 저장소**를 검색하세요. 로컬 폴더와 개인 베타 작업공간에서 사용할 수 있습니다. 단일 파일로 열었다면 해당 파일만 조회하고 내려받을 수 있습니다.
+## Run locally
 
-- **새 프로젝트**는 현재 폴더 아래에 프로젝트 폴더와 `index.html`을 만듭니다. **새 파일**은 빈 파일을 만듭니다. 경로와 내용을 확인하고 **승인 후 생성**을 누르세요. 로컬 `-tools` 세션에서는 하위 폴더에 들어가 **이 폴더를 별도 프로젝트로 열기**로 새 탭을 열 수 있습니다. 베타에서는 계정의 기존 작업공간과 용량을 공유합니다.
-- **새 폴더**와 경로 표시줄로 폴더를 만들고 이동합니다. 삭제는 빈 폴더만 가능합니다. 숨김 파일과 빌드·의존성 폴더 등 에디터에서 제외한 항목은 관리하지 않습니다.
-- **업로드**는 한 번에 한 파일, UTF-8 텍스트 128 KiB까지 지원합니다. 새 파일은 미리보기 후 생성하고 기존 파일은 변경 비교와 블록 선택, 최종 승인을 거칩니다. 파일 옆 다운로드 버튼은 디스크 저장본을 받습니다. 검토·작업 계획·터미널이 진행 중이면 먼저 종료하세요.
-- 로컬은 에디터가 읽을 수 있는 파일의 합계를, 베타는 개인 설정과 설계까지 포함한 사용량과 한도를 표시합니다. 베타 작업공간의 생성 한도는 파일과 폴더 합계 1,024개입니다. 실제 저장 경로와 기본 용량은 관리자가 설정합니다.
-- **Git 연결**은 신뢰하는 로컬 폴더를 `-tools`로 연 경우에만 표시됩니다. 현재 작업공간 루트에서 Git을 초기화하거나 기존 저장소의 `origin`을 등록합니다. 하위 프로젝트에 Git을 연결하려면 대상 폴더를 별도 작업공간으로 여세요. 상위 폴더에 이미 Git 저장소가 있으면 중첩 초기화를 거부합니다. Dustbox 베타에서는 Git 실행을 차단합니다.
+### Browser editor
 
-## WEB 41~44 · 데모 (editor.dustbox.kr)
+Use a prebuilt executable from the matching release or build from source. With Node.js and the Go version specified in [go.mod](go.mod), run:
 
-[KIKI Editor](https://editor.dustbox.kr)는 데모용입니다. 승인한 파일은 서버에 저장됩니다. 예제만 사용하고 민감한 정보나 비공개 코드는 입력하지 마세요.
-
-### WEB 44 · 데모 관리자
-
-[관리자 페이지](https://editor.dustbox.kr/#admin)는 서버에서 별도로 발급한 15분 관리 키가 필요합니다. 계정과 세션 현황, 임시 사용량을 확인하고 발급 중지·재개, 세션 종료와 임시 계정 만료를 처리할 수 있습니다. [키 발급과 회수 방법](DUSTBOX.md)을 참고하세요.
-
-### WEB 43 · 임시 계정으로 체험하기
-
-운영자가 발급을 활성화한 베타 로그인 화면에서 **임시 계정 발급받기**를 누르면 계정과 비밀번호, 프로젝트가 자동으로 채워집니다. 재로그인하려면 로그인 전에 **비밀번호 보기**를 눌러 계정과 비밀번호를 안전하게 보관하세요. **로그인**을 누르면 개인 예제 공간이 열립니다. 발급 후 1시간 동안 같은 계정으로 다시 접속할 수 있습니다. 로그아웃해도 만료 시간은 연장되지 않습니다.
-
-저장 공간은 최대 4 MiB입니다. 만료 또는 서버 재시작 전에 필요한 파일을 다운로드하세요. 임시 계정은 서버 실행, 터미널 및 모델 전송 권한이 없습니다. [운영 설정](DUSTBOX.md)은 기본적으로 꺼져 있습니다.
-
-[Dustbox 운영 안내](DUSTBOX.md)에 현재 배포 구성, 계정 발급, 저장 위치와 한도 변경, 복원 절차를 정리했습니다. 별도 VM 없이 기존 Nginx에 연결한 내부 베타입니다. 공개 DNS 및 외부 HTTPS 연결은 남아 있습니다. [독립 호스트 리허설](PREVIEW.md)은 별도 환경용입니다.
-
-## Podman으로 공유 웹 실행
-
-Linux에서 일반 사용자로 `bash podman.sh build`, `bash podman.sh init`, `bash podman.sh run` 순서로 실행합니다. 기본 주소는 [http://127.0.0.1:8190](http://127.0.0.1:8190)입니다. 계정 설정, 영구 저장소, HTTPS 프록시, 이미지 반출은 [Podman 배포 안내](PODMAN.md)를 참고하세요.
-
-## 배포본 설치 및 복원
-
-Windows amd64 ZIP은 압축을 풀고 바로 실행할 수 있습니다. 버전은 `.\kiki-web.exe -version`으로 확인합니다. 설치를 원하면 PowerShell에서 다음 명령을 사용하세요. 프로그램 교체 전에는 검토를 보관하고 기존 프로세스를 종료하세요.
-
-~~~powershell
-.\setup.ps1 -Web -Action Install
-& "$env:LOCALAPPDATA\KIKI Editor Web\kiki-web.exe" -gui .\example.txt
-# 새 버전의 압축을 푼 디렉터리에서 업데이트
-.\setup.ps1 -Web -Action Update
-# 필요할 때 직전 실행 파일로 복원
-.\setup.ps1 -Web -Action Rollback
+~~~sh
+npm ci
+npm run build
+go build -o kiki .
+./kiki -gui ./example.txt
 ~~~
 
-설치 스크립트는 실행 파일의 SHA-256을 ZIP 안의 체크섬과 대조합니다. 배포 파일은 별도 SHA256SUMS.txt와도 비교하세요. 롤백은 프로그램만 복원합니다. 사용자 설정, 승인 저장한 소스와 Git 이력은 유지합니다. `-Web -Action Remove`는 설치한 웹 실행 파일과 이전 버전을 제거합니다. 데스크톱 설치 옵션은 별도 패키지용입니다.
+On Windows, build with `go build -o kiki-web.exe .` and run `.\kiki-web.exe -gui .\example.txt`. Open the session URL printed in the terminal. The default local session binds to loopback. Keep the full session URL private.
 
-Linux amd64에서는 tar.gz를 새 디렉터리에 풀고 `./kiki -version`, `./kiki -gui ./example.txt`를 실행합니다. 업데이트할 때 이전 디렉터리를 보존하고 작업 프로젝트와 설정 폴더는 분리하세요. 원격 VM의 kiki는 SSH 비대화형 PATH에 설치합니다.
+For a Windows web package, run `.\setup.ps1 -Web -Action Install` from the extracted directory. Use `Update` or `Rollback` for subsequent changes. Linux web archives can be extracted into separate versioned directories.
 
-## 시작하기
+### Terminal editor on Linux
 
-Windows PowerShell에서 이 폴더로 이동한 뒤 아래 명령 중 하나를 실행합니다.
+The product name is KIKI Editor and the command is `ke`. Install the packaged binary with its companion checksum:
 
-~~~powershell
-.\kiki-web.exe -gui .\example.txt
-.\kiki-web.exe -gui .
-.\kiki-web.exe -gui -test-go .
-.\kiki-web.exe .\example.txt
+~~~sh
+sh install-ke.sh install ./dist/linux-amd64/ke
+ke .
 ~~~
 
-위에서부터 웹 단일 파일, 웹 폴더, 수동 Go 테스트가 가능한 웹 폴더, 줄 단위 콘솔입니다. 웹은 터미널에 표시되는 주소 전체를 브라우저에서 엽니다. 주소의 # 뒤에는 세션 접근 키가 있으므로 공유하지 마세요. index.html을 파일로 직접 열면 API에 연결되지 않습니다. 종료는 Ctrl+C입니다.
+Use `update` with a new binary or `sh install-ke.sh rollback` to restore the previous executable. The terminal UI uses F1–F12 for primary actions and Ctrl shortcuts as alternatives.
 
-## WEB 37~40 · 설계 보관함과 베타 체험
+### Desktop app
 
-저장소 루트에서 다음 명령으로 새 예제 폴더를 만들고 로컬 웹을 엽니다. 처음 출력되는 전체 주소로 접속하세요. 기존 경로는 덮어쓰지 않습니다.
+- **Windows:** build the development package with `build-desktop.ps1`, then run its `setup.ps1 -Action Install`. The app uses WebView2. The installer supports `Update`, `Rollback`, and a workspace-only `-TestInstall` option.
+- **Linux:** build the package with `bash desktop/linux/build.sh` on a system with GTK3 and WebKitGTK development libraries. Run `bash install-desktop-linux.sh install` from the generated package. The installer accepts an optional absolute prefix and supports `update`, `rollback`, and `remove`.
 
-~~~powershell
-.\.cache\kiki-check.exe -port 18305 -demo .\.cache\my-studio
-# 두 번째부터 같은 폴더로 다시 열기
-.\.cache\kiki-check.exe -port 18305 -gui .\.cache\my-studio
-~~~
+Installer rollback restores app binaries. Keep projects and settings outside package directories.
 
-- **Studio → 보관함 · 체험**에서 작은 초대장, 별 다섯 개, 별빛 탐험 중 하나를 선택하세요. 예제를 열면 현재 설계와 실행 취소 이력이 교체되므로 필요한 내용은 먼저 보관하세요. 파일로 적용할 때는 기존 비교와 승인 절차를 거칩니다.
-- **새 버전 저장**은 화면 조립, SVG, 순서도, 블록, GUI, API, 게임의 현재 설계를 묶어 서버에 기록합니다. 같은 이름으로 다시 저장해도 이전 버전은 유지됩니다. 프로젝트마다 12개, 저장본당 최대 1 MiB입니다. 자동 만료되지 않으며 확인 후 개별 삭제할 수 있습니다. 미반영 AI 제안과 프롬프트, 실행 로그와 소스 파일은 보관본에 넣지 않습니다.
-- 로컬은 설정 폴더, 공유 사용자는 개인 설정 폴더 아래 `preferences/studio`에 JSON으로 저장합니다. 8시간짜리 암호화 초안과 별개인 평문 데이터입니다. 민감한 내용을 넣지 마세요. 설정 폴더를 보호하고 프로젝트와 함께 백업하세요. 프로젝트 경로, 단일 파일, 공유 사용자 및 자원에 따라 보관함이 구분됩니다. 원격·읽기 전용에서는 보관 기능이 제한됩니다.
+## Model and tool access
 
-### 초대 계정 관리
+Set `KIKI_URL` to an OpenAI-compatible Chat Completions endpoint and `KIKI_MODEL` to the configured model name. If needed, supply `KIKI_KEY` through your environment or the supported credential store. `KIKI_REVIEW_MODEL` can select a separate reviewer. Check the selected file list before sending a request and keep keys out of source control.
 
-관리자 전용 폴더에 일반 공유 설정과 구분되는 새 베타 계정 파일을 만드세요. 아래 명령은 PowerShell 7 기준입니다. 사용자명은 소문자로 시작하는 영문 소문자·숫자·밑줄·하이픈 3~32자입니다.
+Launch a trusted local project with `-tools` to use supported build and run actions. Pending proposals go through isolated verification. SSH and deployment profiles are optional. Remote files and deployment actions use the relevant connection, target, and approval checks. KIKI Editor runs independently of Terminal Lab and supports optional integration for configured workspaces.
 
-~~~powershell
-$exe = ".\.cache\kiki-check.exe"
-$cfg = Join-Path $HOME "kiki-beta\team.accounts.json"
-$pw = Read-Host "체험 암호 (12바이트 이상)" -AsSecureString
-([System.Net.NetworkCredential]::new("", $pw).Password) | & $exe -shared $cfg -beta-admin add -beta-user alice -beta-days 7
-& $exe -shared $cfg -beta-admin list
-& $exe -shared $cfg -port 18306
-~~~
+## Releases
 
-로그인 프로젝트는 `demo`입니다. 새 계정마다 별도 디렉터리에 HTML·SVG·Go·Python·JavaScript 예제가 생깁니다. 개인 작업공간에 승인 저장할 수 있고 모델 전송과 실행은 기본 차단됩니다. 초대 기간은 1~90일이며 기본 7일입니다. 로그인은 최대 60분이고 초대 만료 시 종료됩니다.
-
-관리 명령은 같은 `-shared` 경로에 `-beta-admin 명령 -beta-user alice`를 붙입니다. `disable`과 `enable`은 정지와 해제, `renew -beta-days 14`는 오늘부터 14일 연장, `password`는 발급 때처럼 표준 입력으로 암호 변경, `run-on`과 `run-off`는 실험 실행 허용과 회수입니다. 설정 파일이 바뀌면 기존 공유 세션 전체가 무효화됩니다. 만료나 정지로 사용자의 파일이 삭제되지는 않습니다.
-
-### 베타 Playground 실행
-
-실행을 허용하려면 rootless Podman과 cgroup v2가 동작하는 호스트에서 미리 준비한 전용 이미지를 지정하고 계정별로 허용하세요. Windows는 WSL 배포판 이름을 함께 지정합니다. 아래 예시는 Python 이미지를 사용합니다. 언어별 도구와 `/bin/sh`, `tar`가 이미지에 있어야 합니다. 호스트에서 이미지를 자동 다운로드하지 않습니다.
-
-~~~powershell
-$env:KIKI_WSL = "Rocky-9"
-$env:KIKI_BETA_IMAGE = "docker.io/library/python:3.12-alpine"
-& $exe -shared $cfg -beta-admin run-on -beta-user alice
-& $exe -shared $cfg -port 18306
-~~~
-
-- 실행 동의 후 한 번에 64 KiB 이하의 코드만 새 컨테이너로 보냅니다. 네트워크와 호스트 프로젝트 마운트를 사용하지 않습니다. 읽기 전용 루트, 임시 작업 폴더, 비특권 사용자, 최대 512 MiB·64 프로세스·45초를 적용합니다. 프로세스별 CPU 시간은 20초입니다. Linux에서 직접 실행할 때는 CPU 1개 분량도 제한합니다. WSL에서는 코어 할당 제한을 적용하지 않습니다.
-- 서버 프로세스당 최대 4건, 계정당 1건입니다. 일반 빌드와 터미널은 계속 차단됩니다. 웹 앱 자체를 컨테이너로 구동할 때 호스트 Podman 소켓을 연결하지 마세요. 별도 실행 서비스 연동은 후속 범위입니다.
-- 이 단계의 검증 대상은 로컬 베타입니다. 공개 주소와 HTTPS, 부하 및 운영 권한 검증은 WEB 41에서 다룹니다.
-- `node web/beta.test.mjs`로 계정·설계·체험 검사를 실행합니다. 실제 격리 검사는 위 Python 이미지와 `KIKI_BETA_LIVE=1`을 지정해 실행합니다. 임시 계정과 테스트 폴더를 사용합니다.
-
-## 계정 기반 공유 모드 (WEB 10)
-
-기본 로컬·SSH 모드는 그대로 사용합니다. 공유 모드는 별도 프로세스로 실행하며 루프백에만 바인딩합니다. 인터넷 공개용 서버가 아닙니다. 프로젝트 밖에서 관리자만 읽을 수 있는 폴더에 `team.accounts.json`을 준비합니다. 암호 원문은 계정 파일에 넣지 않습니다.
-
-~~~powershell
-$pw = Read-Host "새 암호 (12바이트 이상)" -AsSecureString
-([System.Net.NetworkCredential]::new("", $pw).Password) | .\kiki-web.exe -password-hash
-~~~
-
-사용자마다 위에서 출력된 고유한 해시를 Hash에 넣습니다. UTF-8 입력을 사용하세요. 해시는 [OWASP의 PBKDF2 권장 반복 횟수](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)를 적용한 PBKDF2-HMAC-SHA256 600,000회입니다.
-
-~~~json
-{
-  "Minutes": 30,
-  "Accounts": {
-    "hana": {
-      "Hash": "생성한 해시",
-      "Projects": {
-        "demo": {
-          "Root": "E:/work/hana/demo",
-          "Resource": "vm-01",
-          "Workspace": "checkout-01",
-          "Allow": ["read", "propose", "approve", "send_to_model"]
-        }
-      }
-    }
-  }
-}
-~~~
-
-~~~powershell
-.\kiki-web.exe -shared "E:\kiki-admin\team.accounts.json" -port 8190
-~~~
-
-- 출력 주소에서 계정, 암호, 프로젝트 이름으로 로그인합니다. Git 인증은 따로 관리합니다. 계정 추가·권한 수정·삭제는 관리자가 계정 파일을 편집합니다. 파일 변경 시 기존 세션 전체가 만료됩니다. 로그인 시간은 1~1440분입니다. 새로고침 시 재로그인이 필요합니다.
-- 사용자별로 별도 작업 디렉터리와 자원 ID를 지정하세요. 같은 Root를 설정하면 승인 후 파일 변경이 공유됩니다. read는 필수이며 propose는 편집·검토, approve는 최종 승인, send_to_model은 모델 전송을 허용합니다. 승인과 전송에는 propose도 필요합니다.
-- 공유 호스트에서 직접 연 경로에서는 Git 명령, 터미널, 언어 서버, 빌드와 임의 경로 열기를 차단합니다. 사용자별 설정·검토 보관본과 승인 기록은 관리자 폴더 아래 .kiki-private에 저장합니다. 승인 기록에는 사용자와 작업공간 식별자, 시각, 후보 ID, 버전, 판정과 저장 결과를 남깁니다.
-
-## 터미널랩 연결
-
-`-shared`로 실행한 에디터의 **터미널랩 연결**에서 포털 일회성 코드를 입력합니다. 상단 랩 버튼에서 할당 자원과 경로를 확인한 다음 **허용된 기능 활성화**를 선택합니다. 실제 포털 서버에 연결하려면 [관리자 연동 설정](TERMINAL_LAB.md)이 필요합니다.
-
-- Windows에서 `-shared FILE -desktop`은 같은 로그인 화면을 WebView2에 엽니다.
-- `-shared FILE -lab-console`은 환경 변수 KIKI_LAB_CODE에서 일회성 코드를 받아 연결하는 줄 단위 클라이언트입니다. /read 파일, /activate, /ask 파일 요청, /keep, /approve, /reject, /quit을 지원합니다. /ask는 지정한 파일을 모델로 전송합니다. /keep으로 모든 블록을 포함하고 최종 내용을 본 다음 /approve로 저장합니다. 독립 TUI는 기존 동작을 유지합니다.
-
-## 통합 설정
-
-상단 **설정** 또는 `Ctrl+,`(macOS는 `Cmd+,`)로 엽니다. 사용자 기본값을 저장한 뒤 필요한 항목만 프로젝트에서 변경하세요. 프로젝트 설정을 초기화하면 사용자 값으로 돌아갑니다. 이전 브라우저의 표시 옵션은 자동 이전되지 않습니다.
-
-- 편집기 테마와 들여쓰기, 생성·검토 모델, 반복 검사 간격, 빌드 모드, 터미널 셸, Git 상태 표시를 선택합니다. SSH 작업공간도 여기서 열 수 있습니다.
-- 사용자 설정 폴더의 `kiki-editor/preferences`에 사용자용 `user.json`과 작업 폴더 경로 해시별 JSON을 저장합니다. 단일 파일은 상위 폴더를 기준으로 합니다. 설정 위치는 `KIKI_CONFIG_HOME`으로 분리할 수 있습니다.
-- 검토 횟수와 비용은 적용되는 한도 중 가장 낮은 값을 따릅니다. 비용 제한에는 `KIKI_REVIEW_USD_PER_MILLION`이 필요합니다. 누적 추정액이 한도에 도달하면 다음 검토를 차단하므로 마지막 호출로 예산을 넘을 수 있습니다.
-- API 키와 도구 실행 권한, 승인 규칙은 설정에서 변경할 수 없습니다. 관리자 지정 `KIKI_LAB_URL`은 서버 주소 확인용입니다. 터미널랩 인증은 공유 서버의 [모의 포털 연동 규격](TERMINAL_LAB.md)을 사용합니다.
-
-## 프로젝트 및 Git
-
-PowerShell에서 신뢰하는 저장소의 최상위 폴더를 지정합니다. 출력된 세션 주소 전체를 브라우저에서 열고 상단 폴더 버튼 또는 Ctrl+P의 **프로젝트 및 Git**을 선택하세요.
-
-~~~powershell
-.\kiki-web.exe -gui -tools "E:\dev\my-project"
-~~~
-
-- **로컬** 탭에서 파일이나 폴더의 절대 경로를 입력하거나 최근 목록과 즐겨찾기에서 선택합니다. 새 탭의 도구 실행은 기본적으로 꺼져 있습니다. 해당 경로를 신뢰할 때만 허용하세요. 새 탭의 서버도 처음 실행한 프로세스가 종료되면 닫힙니다. 목록 제외는 디스크 파일을 삭제하지 않습니다.
-- **복제**하려면 로컬 경로에 아직 존재하지 않는 폴더를 지정하고 HTTPS 또는 Git SSH 주소를 입력하세요. 예를 들어 `https://host/team/repo.git`, `git@host:team/repo.git`, `ssh://git@host:2222/team/repo.git`을 지원합니다. Git이 PATH에 있어야 합니다. 인증은 기존 Git 자격 증명 도우미 또는 SSH 키와 확인된 호스트 키를 사용합니다. 대화형 로그인은 로컬 Git에서 먼저 완료하세요. 주소에 토큰이나 암호를 넣지 마세요.
-- **Git** 탭에서 origin이 없는 저장소에 원격 주소를 등록합니다. 동일한 읽기·쓰기 주소 하나와 현재 브랜치를 지원합니다. 브랜치 목록, 변경 파일과 최근 커밋 12건을 표시합니다. Fetch는 원격 정보를 가져옵니다. Pull은 작업 트리가 깨끗한 상태에서 fast-forward만 허용합니다. 별도 push 주소, 강제 푸시와 충돌 병합은 지원하지 않습니다.
-- **승인 후 저장**은 로컬 파일만 저장합니다. 편집기에서 열린 프로젝트의 지원 파일을 개별 스테이징한 뒤 커밋할 수 있습니다. 커밋에는 이미 스테이징된 모든 파일이 포함됩니다. Push 전에 원격 주소와 브랜치, 커밋을 확인하세요. 검토와 계획이 진행 중이거나 내장 터미널이 열려 있으면 Git 변경을 차단합니다. 외부 프로그램이나 별도 세션의 직접 변경까지 막지는 않습니다.
-- **SSH** 탭에서 기존 서버 프로필과 연결을 관리합니다. Git 쓰기 동작은 로컬 도구 모드에서만 제공합니다.
-
-### 검토 보관과 복원
-
-1. 검토 대기 중 상단 폴더 → **검토 보관함**에서 1일, 7일, 30일 중 기간을 선택하고 **검토 보관**을 확인합니다. 도구 모드 없이도 사용할 수 있습니다.
-2. 작업공간마다 보관함 5칸을 제공합니다. 기존 보관본은 1번에 있습니다. 마지막으로 보관하거나 복원한 칸만 블록 결정, 재작성, 검사 결과와 동기화합니다. 이전 후보를 유지하려면 재작성 전에 다른 칸에도 저장하세요. **보관 코드 비교**에서 보관 당시 원본과 전체 제안의 변경 블록을 확인할 수 있습니다. 승인·폐기 시 재개용 원본과 후보를 비우고 결과 이력을 남깁니다. 저장하지 않은 편집기 입력과 터미널 로그는 자동 보관하지 않습니다.
-3. 같은 경로를 같은 모드(파일 또는 폴더)로 열고 **검토 복원**을 누릅니다. 원본이 달라지면 중단합니다. 이전 결과는 기록용이며 모든 블록을 다시 검토하고 최종 저장을 승인해야 합니다.
-4. 보관본은 사용자 설정 디렉터리의 `workspaces` 폴더에 **평문**으로 저장합니다. 민감한 코드는 보관하지 마세요. 원격 세션에서는 해당 서버의 사용자 폴더를 사용합니다. 만료된 파일은 해당 칸에 다시 접근할 때 정리합니다. 즉시 제거하려면 **보관본 삭제**를 누르세요.
-5. 호스트는 `KIKI_WORKSPACE_PROVIDER`, `KIKI_WORKSPACE_USER`, `KIKI_PROJECT_ID`, `KIKI_RESOURCE_ID`, `KIKI_WORKSPACE_ID`로 작업공간을 구분할 수 있습니다. 재생성된 랩에는 새 자원 ID를 할당하세요. 공유 모드는 로그인으로 확인한 서버 측 범위를 사용합니다.
-
-## 웹 사용법
-
-1. 탐색기에서 파일을 열거나 Ctrl+P로 파일과 명령을 검색합니다. 상단 오른쪽 버튼으로 양쪽 패널을 전환합니다.
-2. 여러 탭을 직접 고친 뒤 **수정 내용 검토**를 누릅니다. LLM을 사용하려면 수정 중인 내용을 먼저 처리하고 Assistant에서 전송할 파일을 확인합니다. 현재 파일은 자동 포함되며 클립 버튼으로 추가 파일을 선택합니다.
-3. 생성 중에 코드를 확인하고 필요하면 취소합니다. 실패하면 요청 내용을 확인하고 다시 전송합니다. 중단되거나 불완전한 응답은 저장 후보로 채택하지 않습니다.
-4. 이전·다음 화살표 또는 Alt+↑/↓로 변경 블록을 이동하며 **포함**(Alt+K) 또는 **제외**(Alt+X)를 결정합니다. 모든 블록을 결정한 뒤 Alt+Enter로 최종 확인을 엽니다. 검사 후 Tab으로 승인 후 저장 버튼에 이동하고 내용을 확인한 뒤 Enter를 누르세요. 재작성은 같은 단계에서 원본과 이전 제안, 의견을 모델에 보냅니다. 새 제안이 도착하면 기존 결정을 초기화합니다.
-5. 모든 블록을 처리한 뒤 **최종 확인**에서 포함한 변경만 비교합니다. **승인 후 저장**을 눌러야 디스크에 반영됩니다. **이전**으로 결정을 바꾸거나 **폐기**로 전체 제안과 남은 계획을 종료할 수 있습니다. 전부 제외했다면 폐기를 선택합니다.
-6. **체크포인트 복원**은 직전 저장을 되돌리는 변경을 검토 화면에 올립니다. 복원에도 승인과 저장이 필요합니다. 세션 메모리에 직전 저장 한 건만 유지합니다.
-
-여러 단계 작업은 Shift+Enter로 줄을 바꿔 별도 줄에 `---`를 입력합니다. 예를 들어 아래 요청은 첫 단계가 승인되고 저장된 후 사용자가 **다음 단계 시작**을 눌러야 두 번째 요청을 보냅니다. 단계 사이에는 같은 파일 목록을 유지합니다.
-
-~~~text
-이름 양쪽의 공백을 제거해 줘.
----
-이름이 비어 있으면 Guest로 표시해 줘.
-~~~
-
-### 인터랙티브 코드 리뷰 · WEB 26
-
-1. AI가 생성한 코드 또는 직접 작성한 변경을 검토하면서 파일 경로 옆 **후보 직접 수정**을 누릅니다. 최종 확인 화면에서도 가능합니다. 제외한 블록은 원본으로 되돌리고 나머지를 반영한 상태로 편집기가 열립니다.
-2. 코드를 고친 뒤 **새 후보 검토**를 누릅니다. 선택한 파일만 수정하고 다른 파일의 유효한 변경은 유지합니다. 제외한 변경은 새 후보에서 빠집니다. 모든 변경을 없애려면 **폐기**하세요. 외부 파일 변경이나 오래된 후보가 감지되면 제출을 거절하고 초안을 유지합니다.
-3. 문법 검사는 자동으로 갱신됩니다. AI 검토와 격리 검증을 반복하려면 Assistant에서 각각 활성화하세요. 반복 검증은 선택한 환경으로 프로젝트 파일을 전송하므로 신뢰하는 환경에서만 사용하세요. 한 번만 검사할 때는 상단 **격리 검증**을 사용합니다. 실행에는 `-tools`와 격리 환경이 필요합니다.
-4. **격리 검사 비교**에서 직전 실행과 현재 결과를 확인합니다. 같은 파일과 환경이면 이름이 확인된 Go 테스트의 상태 변화도 표시합니다. 미실행과 미확인은 통과로 취급하지 않습니다. 실패 로그에서 프로젝트 파일과 줄을 식별할 수 있으면 **실패 위치** 버튼으로 해당 줄에 이동합니다. 위치 링크는 현재 페이지의 최신 검사 로그에서 최대 15개까지 제공합니다.
-5. 새 후보는 같은 작업 단계에 남습니다. 이전 블록 결정과 검사 판정은 무효가 됩니다. 다시 포함·제외를 결정하고 최종 확인과 **승인 후 저장**을 거쳐야 원본이 변경됩니다.
-
-#### 실제 로컬 모델로 WEB 26 검증
-
-로컬 OpenAI 호환 서버의 `KIKI_URL`(호스트 127.0.0.1), `KIKI_MODEL`, 필요한 경우 `KIKI_KEY`를 설정하고 Edge와 Go·bwrap을 갖춘 WSL에서 실행합니다. `KIKI_TEST_EXE`로 테스트할 설치본 경로를 지정할 수 있습니다. 기본값은 `.cache/kiki-check.exe`입니다.
-
-~~~powershell
-$env:KIKI_REVIEW_LIVE = '1'
-$env:KIKI_WSL = 'Rocky-9'
-node web/evidence.live.test.mjs
-~~~
-
-테스트는 임시 프로젝트에서 모델에 1을 반환하도록 요청하고 검토 요구사항과 Go 테스트는 2를 기대하게 설정합니다. 첫 실패 위치로 이동한 후 직접 수정으로 2를 반환하도록 변경합니다. 모델의 재판정과 실제 격리 테스트가 모두 통과하면 임시 프로젝트에서만 승인과 저장을 검증합니다. 이 절차는 일반 편집기의 승인 설정을 변경하지 않습니다.
-
-### AI 코치 · WEB 25
-
-기존 모델 설정(`KIKI_URL`, `KIKI_MODEL`, 필요 시 `KIKI_KEY`)으로 웹 편집기나 Playground를 엽니다. 코드에서 궁금한 부분을 선택하고 **코치**를 누르세요. 전송할 선택 영역을 확인하고 질문을 선택적으로 입력합니다. 버튼을 눌러 요청할 때마다 선택한 코드, 언어와 질문을 모델에 보냅니다. 파일 전체나 실행 로그는 자동으로 첨부하지 않습니다.
-
-- **힌트 1/3**부터 세 단계로 생각할 거리를 받습니다. 모델은 경계값·상태·분기·자료형·비용·흐름 중 주제를 고릅니다. 서버는 해당 주제의 준비된 질문만 표시합니다. 형식이 맞지 않으면 응답을 숨깁니다.
-- **코드 설명**은 모델이 해석한 실행 순서를 보여줍니다. **수정 제안**은 선택한 범위를 교체할 코드를 보여줍니다. 두 응답 모두 실제 실행이나 검사 결과를 의미하지 않습니다.
-- 수정 제안이 원본과 같으면 같은 선택 영역과 질문으로 한 번만 더 요청합니다. 이때 현재 동작·목표·필요한 수정·교체 코드를 구분해 받고 교체 코드만 표시합니다. 두 번째도 변경이 없으면 검토 후보를 만들지 않습니다. 요청당 모델 호출은 최대 두 번이며 외부 API에서는 추가 비용이 발생할 수 있습니다. 동작의 정확성은 별도로 확인하세요.
-- 미저장 편집이 없는 프로젝트에서 **선택 영역 변경 검토**를 누르면 수정 후보가 열립니다. 블록 결정과 최종 승인 후에만 저장합니다. Playground에서는 **다른 실험에 제안 복사**로 원래 실험을 유지하면서 비교할 수 있습니다.
-- 공유 세션은 읽기·제안·모델 전송 권한이 필요합니다. 검토나 다음 단계가 대기 중이면 요청할 수 없습니다. 코치 요청은 작성 모델을 사용하며 검토 모델의 요청 상한과 별도로 처리됩니다.
-
-개발용 실모델 회귀 검사는 로컬 모델 서버와 Rocky-9의 bwrap·Python·Node.js가 준비된 상태에서 실행합니다. 기존 모델 환경 변수와 로컬 주소를 사용합니다. 이 테스트만 생성 코드를 격리 실행하며 일반 코치 요청은 자동 실행하지 않습니다.
-
-~~~powershell
-$env:KIKI_COACH_LIVE = '1'
-$env:KIKI_WSL = 'Rocky-9'
-node web/coach.live.test.mjs
-~~~
-
-### Playground · WEB 24
-
-프로젝트 없이 실험하려면 개발본을 빌드하고 아래처럼 시작합니다. 터미널에 출력된 세션 주소를 브라우저에서 엽니다.
-
-~~~powershell
-npm.cmd run build
-.\go\bin\go.exe build -o .cache\kiki-check.exe .
-.\.cache\kiki-check.exe -playground
-~~~
-
-HTML·CSS·SVG는 스크립트와 외부 리소스를 차단한 정적 미리보기로 확인합니다. CSS에는 예제 마크업을 씁니다. 실행 기능을 쓰려면 신뢰하는 로컬 환경에서 아래처럼 시작하세요. Rocky-9는 bwrap과 필요한 언어 도구가 설치된 WSL 배포판 예시입니다.
-
-~~~powershell
-$env:KIKI_WSL = "Rocky-9"
-.\.cache\kiki-check.exe -playground -tools
-~~~
-
-- Python·Node.js·Go·C·C++ 예제를 실행하거나 선택한 부분만 독립 프로그램으로 실행합니다. 매번 격리 환경과 범위를 확인합니다. 최대 128 KiB 한 파일, 60초, 출력 256 KiB로 제한합니다. 로컬 bwrap 또는 미리 준비한 Docker·Podman 이미지도 지원합니다. 공유·원격 세션이나 검토 대기 중에는 실행할 수 없습니다.
-- A를 실행하고 **B로 복제**한 뒤 코드를 바꿔 실행하고 **결과 비교**를 누르세요. 실행 시간에는 격리 환경 시작과 컴파일이 포함됩니다. 로컬 자동 복구는 A/B 코드와 선택 상태를 보관합니다. 실행 로그는 사라집니다. **실험 초기화**로 보관한 실험을 지울 수 있습니다.
-- 프로젝트 모드는 `.\.cache\kiki-check.exe -gui -tools 경로`로 시작합니다. 파일 경로 옆 **Play**에서 선택 영역이나 파일을 가져올 수 있고 Studio의 **Play**로 생성 코드를 B에 보낼 수 있습니다. 미저장 편집이 없는 같은 언어의 현재 파일에 한해 **교체 검토**를 요청합니다. 선택 영역만 가져와도 교체 대상은 파일 전체입니다. 블록 결정과 최종 승인을 거쳐 저장합니다. 독립 모드에서는 프로젝트에 직접 저장하지 않습니다.
-
-### KIKI Studio · 프로그램 설계 · WEB 31~36
-
-프로젝트에서 파일을 열고 **Studio → 프로그램 설계**를 선택하세요. 로컬 자동 복구가 켜져 있으면 **초안 보관됨** 표시 후 새로고침해도 프로그램 설계를 다시 열 수 있습니다. AI 제안은 **설계 반영**을 눌러야 보관됩니다. 요청 문구와 디버거 실행 위치, 실행 취소 이력은 복구되지 않습니다. 같은 형식의 파일을 열고 **교체 검토**를 누르면 파일 전체를 바꾸는 후보가 만들어집니다. 비교 후 저장을 승인해야 원본이 바뀝니다.
-
-- **블록과 시각 디버거**에서 정수 변수 x와 y, 조건, 반복, 출력을 조립해 Go, Python, JavaScript로 변환합니다. 최대 32개 블록에 각각 1~50회 반복을 설정할 수 있습니다. 중단점과 단계 이동은 블록의 변수 변화를 보여줍니다. 생성한 코드 실행은 Playground에서 별도로 요청하세요.
-- **GUI**에서 입력창과 버튼을 조립하고 동작을 미리 봅니다. 생성한 Go 코드는 Windows와 WebView2 런타임용입니다. 별도 폴더에 저장한 뒤 `go mod init example/gui`, `go get github.com/jchv/go-webview2@v0.0.0-20260205173254-56598839c808`, `go build .` 순으로 빌드합니다.
-- **API**에서 HTTP 메서드와 경로, 응답 상태, JSON 메시지 또는 입력 반환을 설정해 모의 요청을 보냅니다. 생성한 Go 서버는 직접 실행하면 로컬 8080 포트를 사용합니다.
-- **게임**에서 10×7 보드에 캐릭터, 보석, 벽과 함정을 배치합니다. 키보드로 플레이할 수 있는 HTML을 내려받을 수 있습니다.
-- **AI 디자이너**는 확인한 설계와 요청을 모델에 보내고 구조화된 응답을 검사합니다. 변경을 비교하고 설계에 반영한 뒤 파일 교체 여부를 따로 결정하세요.
-
-브라우저 테스트는 `node web/restart.test.mjs`, `node web/drafts.test.mjs`와 `node web/maker.test.mjs`로 실행합니다. 실제 로컬 모델 검증은 `KIKI_URL`, `KIKI_MODEL`과 필요 시 `KIKI_KEY`를 설정하고 `KIKI_MAKER_LIVE=1`로 설계 테스트를 실행하세요.
-
-### KIKI Studio · WEB 27~30
-
-설치 없이 저장소에서 다음 예제를 실행합니다. 브라우저에서 출력된 로컬 세션 주소를 엽니다.
-
-~~~powershell
-npm.cmd run build
-.\go\bin\go.exe build -o .cache\kiki-check.exe .
-.\.cache\kiki-check.exe -gui examples/studio
-~~~
-
-1. **미리보기**에서 하단 모니터를 누르고 모바일과 데스크톱을 오가며 그림과 제목의 배치를 비교하세요. 제목을 클릭하면 코드가 해당 태그로 이동합니다. 색상·크기·여백·모서리를 선택한 뒤 **스타일 적용**을 누르면 인라인 스타일이 편집본에 들어갑니다. Ctrl+Z로 되돌리거나 **원본 보기**로 비교하세요.
-2. **Studio → 화면 조립**에서 버튼과 입력란을 끌어 넣고 세로·가로·2열 배치를 바꾸세요. 그림은 48 KiB 이하의 PNG·JPEG·WebP를 데이터 주소로 넣습니다. 그림 파일을 고르지 않으면 image.png 자리 표시자를 생성합니다.
-3. **SVG 도형**에서 도형을 끌어 옮기고 오른쪽 아래 점으로 크기를 바꿉니다. 자유선을 선택하면 한 획을 그릴 수 있습니다. 생성된 SVG를 HTML 본문에 추가하거나 SVG로 내려받을 수 있습니다.
-4. **순서도**에서 시작 값을 바꾸고, 비교·조건별 출력과 덧셈·값 출력을 조립합니다. 참과 거짓 경로는 각 단계 후 다시 합쳐집니다. 예상 출력은 숫자 규칙의 시뮬레이션입니다. Go, JavaScript, Python 대상 파일을 고르면 언어가 자동으로 맞춰집니다. 기존 코드에는 함수를 추가하며 빈 파일과 다운로드에는 독립 실행 코드를 생성합니다.
-5. **편집기에 넣기**로 직접 수정하거나 **변경 검토**로 대상 파일의 편집 내용과 생성 코드를 함께 검토합니다. 블록별 포함·제외와 최종 승인 뒤에만 프로젝트에 저장됩니다. 복사·다운로드는 별도 내보내기입니다.
-
-Studio는 편집기 상단 파일 경로 옆 또는 Ctrl+P에서 엽니다. 로컬에서 화면 조립, SVG 도형과 순서도도 같은 서버와 브라우저 프로필에서 8시간 동안 복구할 수 있습니다. 장기 보관할 생성 코드는 내려받으세요. 캔버스마다 최대 60개 요소를 지원합니다. 같은 파일에 직전에 넣은 코드가 그대로 한 번만 나오면 해당 부분을 교체합니다. 수동 수정이나 새로고침 후에는 별도 추가될 수 있으니 차이를 확인하세요. 임의의 기존 HTML이나 React 코드를 캔버스로 역변환하지 않습니다. 새 대상 파일이 필요하면 먼저 파일 저장소에서 생성하거나 생성 코드를 내려받으세요.
-
-### 미리보기와 테스트
-
-- HTML·HTM·CSS·SVG에서 하단 모니터로 분할 화면을 엽니다. 390·768·1280px 또는 화면 맞춤을 선택합니다. 검토 시 제외한 블록은 반영하지 않습니다. 폴더 모드에서는 프로젝트 내 상대 경로의 CSS 링크를 최대 12개 읽습니다. CSS 단독 미리보기는 예제 요소를 사용합니다. 스크립트와 외부 요청은 차단하며 데이터 이미지만 표시합니다. 실제 브라우저의 전체 페이지 실행과 차이가 있습니다.
-- 신뢰하는 프로젝트에만 `-test-go`를 사용하세요. Go 실행 파일이 PATH에 있어야 합니다. 이 저장소의 로컬 SDK는 PowerShell에서 `$env:Path = "$PWD\go\bin;$env:Path"`로 현재 세션에 추가할 수 있습니다.
-- 실행 버튼과 확인 창을 거쳐 호스트의 프로젝트 루트에서 `go test .`를 실행합니다. 파일 모드에서는 해당 파일이 있는 디렉터리가 대상입니다. 시간 제한은 60초, 표시 로그는 최대 64 KiB입니다. 대화형 셸을 사용하려면 `-tools`를 별도로 켜세요.
-
-### 웹 통합 터미널
-
-~~~powershell
-.\kiki-web.exe -gui -tools .\example.txt
-~~~
-
-프로젝트 전체를 열 때는 마지막 인수를 `.`으로 변경하세요. 도구 모드에서는 셸이 현재 사용자 권한으로 동작합니다. 파일 하나만 열어도 셸에서는 다른 파일에 접근하고 직접 변경할 수 있습니다. 신뢰하는 작업공간에서만 사용하고 세션 주소를 공유하지 마세요.
-
-1. 상태 표시줄의 터미널 버튼이나 **Ctrl + 백틱**으로 패널을 엽니다. 셸을 선택하고 **연결**을 누릅니다. Windows는 ConPTY가 필요하고 Linux·macOS는 PTY를 사용합니다. PowerShell, CMD, Bash, sh 등 PATH에서 찾은 셸만 표시합니다.
-2. **+**로 새 탭을 열거나 분할 버튼으로 두 셸을 나란히 엽니다. 최대 8개 탭을 지원합니다. 구분선을 끌거나 포커스한 뒤 방향키로 높이를 조절합니다. 숨기기는 연결을 유지하고 탭의 ×는 연결을 종료합니다. 페이지를 다시 열면 기존 연결은 복구되지 않습니다.
-3. **명령 기록**에서 직접 실행한 명령과 승인한 추천 명령 중 최근 60개를 현재 화면의 메모리에 보관합니다. 검색 결과를 선택하고 대상 탭을 확인한 뒤 실행하세요. 터미널에 직접 친 키 입력은 이 목록에 기록하지 않습니다. 셸 자체의 기록 정책은 따로 적용됩니다.
-4. **AI**에서 터미널 선택 영역 또는 최근 출력(최대 80줄, 6,000자)을 편집합니다. 오류 분석과 명령 추천을 누르면 표시한 내용과 셸 종류를 모델에 보냅니다. 먼저 비밀값을 제거하세요. 오류의 파일 위치를 눌러 이동하거나 **수정 요청 초안**으로 내용을 옮길 수 있습니다. 초안은 별도 전송 전까지 모델에 보내지 않습니다.
-5. 추천 명령은 한 줄 전체와 대상을 확인하고 **승인 후 실행**을 눌러야 새 탭에서 한 번 실행됩니다. 원래 셸의 작업 경로나 변수 변경은 이어지지 않습니다. 생성·검토 중 새 셸과 입력은 잠깁니다. 이미 실행 중인 프로세스는 계속 동작할 수 있습니다. 터미널에서 직접 실행한 명령의 결과는 코드 리뷰로 되돌릴 수 없습니다.
-
-| 연결 | 준비 사항 |
-|---|---|
-| SSH | OpenSSH와 사전에 확인한 호스트 키가 필요합니다. 별칭이나 사용자@호스트를 입력합니다. 사용자 지정 포트는 SSH 설정의 별칭을 사용하세요. |
-| WSL | 설치된 배포판 이름을 입력합니다. 비워 두면 기본 배포판을 엽니다. |
-| Docker·Podman | 실행 중인 컨테이너 이름 또는 ID를 입력합니다. 컨테이너에 sh가 필요합니다. |
-| WSL의 Docker·Podman | WSL 안에 해당 도구가 있어야 합니다. 배포판은 KIKI_WSL 또는 WSL 기본값을 사용합니다. |
-
-### 언어 선택과 오류 확인
-
-HTML과 CSS는 하단 미리보기에서 확인합니다. CSS는 제목, 본문, 입력 필드, 버튼 등의 예제 요소에 적용합니다.
-
-하단 언어 이름을 눌러 형식을 검색하거나 자동 감지로 돌아갑니다. 탭에서 직접 고른 형식, 특수 파일명, 확장자, 첫 줄과 내용, 일반 텍스트 순으로 적용합니다. 예를 들어 `example.txt`는 일반 텍스트로 열립니다. 언어를 바꿔도 파일명과 내용은 유지됩니다.
-
-- 문제 목록에서 항목을 누르면 해당 위치로 이동합니다. Go와 JSON은 Go 엔진에서도 검사합니다. 웹의 구문 분석과 언어 서버 진단은 언어별로 범위가 다릅니다. 색상이 표시되어도 검사 미지원일 수 있습니다.
-- Shift+Alt+F로 Go 또는 지원되는 Prettier 형식을 정리합니다. 설정에서 직접 편집한 내용을 검토 요청할 때 자동으로 정리하도록 선택할 수 있습니다.
-- 도구 모드에서 Go는 gopls, Python은 Pyright를 사용합니다. Ctrl+Space는 자동완성, F12는 정의 이동입니다. 서버는 요청 시 시작하며 처음에는 시간이 걸릴 수 있습니다.
-
-### 컴파일과 실행
-
-신뢰하는 프로젝트에서만 도구 모드를 켜세요. 이번 빌드 파일은 `kiki-web.exe`입니다. 직접 빌드한 경우 아래 실행 파일명을 빌드 결과에 맞춥니다.
-
-~~~powershell
-.\kiki-web.exe -gui -tools .
-~~~
-
-1. 파일을 열고 빌드 또는 실행을 선택합니다. PATH와 에디터 주변에서 찾은 SDK를 확인합니다. 직접 편집한 내용은 먼저 검토를 요청하세요.
-2. 저장된 파일은 로컬에서 확인 후 실행할 수 있습니다. 프로젝트 스크립트에도 사용자 권한이 적용됩니다. 출력 전용 폴더를 지정하세요. 기본값은 `build`이며 같은 이름의 결과물을 교체할 수 있습니다. Maven 등은 자체 출력 경로도 사용합니다.
-3. Go 빌드는 Debug/Release, CGO, Windows·Linux·macOS의 amd64 및 arm64를 선택할 수 있습니다. CGO 교차 빌드에는 대상 C 툴체인이 필요합니다. 테스트는 Go, Cargo, Maven, Gradle 프로젝트에서 선택합니다.
-4. C/C++은 GCC·Clang·MSVC, Rust는 rustc·Cargo, Java는 javac·Maven·Gradle, JS는 Node, TS 계열은 tsc, Python은 py_compile을 사용합니다. Java 실행은 단일 기본 패키지 클래스를 기준으로 합니다. Terraform은 validate만 지원합니다. Dockerfile 빌드·실행은 로컬 컨테이너 도구가 필요합니다. 중지 버튼으로 작업을 취소할 수 있고 제한 시간은 3분입니다.
-
-### 승인 전 격리 검증
-
-검토 중에는 로컬 빌드와 실행을 차단합니다. 격리 검증은 사용자가 직접 시작합니다. 탐색 대상 파일과 변경 후보를 임시 환경으로 복사하며 합계 32 MiB까지 지원합니다. 최종 확인에서는 선택한 블록만 반영합니다. 제외된 의존성이나 네트워크가 필요한 프로젝트는 실패할 수 있습니다. 격리 결과물은 로컬에 저장되지 않습니다.
-
-~~~powershell
-# 설치된 배포판과 로컬에 준비된 이미지에 맞게 선택
-$env:KIKI_WSL = "Rocky-9"
-$env:KIKI_IMAGE = "docker.io/library/golang:1.25-bookworm"
-.\kiki-web.exe -gui -tools .
-~~~
-
-- Docker·Podman은 로컬 또는 WSL의 기존 이미지를 사용합니다. 기본 이미지는 `docker.io/library/golang:1.27`이며 자동 다운로드하지 않습니다. 해당 언어의 컴파일러와 sh, tar가 들어 있는 이미지를 준비합니다.
-- Linux 및 WSL 직접 격리는 bubblewrap을 사용합니다. SSH는 사전 인증과 호스트 키 확인을 마친 신뢰하는 서버 별칭을 `KIKI_SSH`에 지정합니다. 원격에도 bubblewrap이 필요합니다. SSH를 선택하면 프로젝트 파일이 원격으로 전송됩니다.
-- 문법 오류나 동일 후보의 격리 검증 실패가 있으면 저장 전에 예외 승인이 필요합니다. 경고와 검사 미지원 형식은 직접 검토하세요. 검증 성공도 자동 저장하지 않습니다.
-- 오류 위치를 확인하고 AI 수정 요청에서 로그와 전송 범위를 검토한 뒤 요청합니다. 민감한 내용은 보내기 전에 지우세요. 검토 중 진단 기반 재작성은 단계당 최대 3회입니다. 새 후보는 다시 검토하고 검증합니다.
-
-## 지속 검토 에이전트
-
-**항목 분석 후 후보별 AI 검토 켜기**를 선택하면 요청문을 분석해 체크리스트를 만들고, 표시한 파일 범위에서 생성과 재작성 후 후보를 자동 검토합니다. 범위가 바뀌면 전송 대상을 다시 확인하세요. 작성 도중에는 현재 파일에서 백틱으로 감싼 식별자와 [TestName] 문자열을 찾습니다. 이 표시는 임시 단서입니다. 기능 충족 여부는 완성된 후보의 AI 판단과 실제 실행 근거에서 각각 확인하세요. 오류가 섞인 모델 스트림이나 JSON 뒤에 잘못된 데이터가 붙은 응답은 후보로 채택하지 않습니다.
-
-**Go 변경 영향 분석**은 모델 호출 없이 프로젝트의 Go 파일과 선택된 변경을 읽습니다. 루트 go.mod 기준으로 같은 모듈의 import를 역추적해 직접 변경과 영향 예상 패키지를 구분합니다. 패키지를 펼치면 의존성과 호출 구문이 표시됩니다. 최대 1,000개 파일·16 MiB, 패키지당 호출 구문 100개까지 분석합니다. 구문 오류나 한도 초과로 제외한 파일 수를 표시합니다. 빌드 태그, 중첩 모듈, 동적 호출 및 타입 해석은 반영하지 않습니다. 편집 중인 내용은 변경 검토로 제출한 뒤 분석하세요.
-
-항목별 자동 실행 근거를 연결하려면 요구사항 끝에 테스트 이름을 대괄호로 적습니다. 예를 들어 `빈 이름일 때 기본 인사 반환 [TestEmptyName]`을 입력하고 반복 검증 환경을 선택하세요. 격리된 Go 테스트에서 실제 실행을 시작한 이름과 종료 이벤트를 대조합니다. 테스트가 없거나 건너뛰었거나 출력이 잘린 항목은 통과로 간주하지 않습니다. 이름 연결은 사용자가 지정하며 테스트가 요구사항을 충분히 검증하는지는 직접 확인해야 합니다. 재작성 후에는 직전 후보의 AI 판단과 이름별 테스트 결과를 현재 결과 옆에 표시합니다. 검사 결과와 관계없이 저장은 별도 승인이 필요합니다.
-
-1. Assistant에 작업을 입력하고 **검토 에이전트**를 펼칩니다. **요청문만 전송해 항목 분석**을 누르면 모델이 예상 동작과 확인 방법을 제안합니다. 한 줄에 한 항목씩 최대 32개를 편집할 수 있습니다. 직접 작성한 요구사항은 리뷰에 쓰이며 코드 생성에는 원래 작업 요청이 쓰입니다.
-2. 생성 중에는 임시 구문 진단을 표시합니다. 검토 후보가 생기면 전송할 파일과 검토 모델을 확인합니다. **AI 검토 요청**은 선택된 변경 파일의 원본·후보와 요구사항을 별도 요청으로 전송합니다. 빌드 로그는 자동으로 모델에 보내지 않습니다.
-3. **이 작업의 후보가 바뀔 때마다 AI 검토**를 선택하면 같은 작업에서 블록을 제외하거나 재작성할 때 재검토합니다. 미결정 블록은 잠정 포함합니다. 동일한 후보와 기준이면 최근 판정을 재사용합니다. 모델은 항목별 충족·미충족·미확인과 근거, 재현 예시, 위치를 반환합니다. 실제 검사 증거는 **실행 근거**에서 따로 확인하세요.
-4. 신뢰하는 프로젝트를 `-tools`로 열면 **반복 검증 환경**을 선택할 수 있습니다. 탐색 대상 파일을 임시 환경으로 전송하고 첫 변경 파일을 대상으로 검사합니다. Go 프로젝트 루트에 go.mod가 있으면 선택한 패키지를 빌드한 뒤 격리 환경에서 전체 패키지에 대해 `go vet ./...`와 `go test -json -count=1 ./...`를 수행합니다. 파일 모드는 해당 파일만 검사합니다. 패키지별 검사 결과를 펼쳐 확인하세요. 같은 이름의 테스트가 여러 패키지에 존재하면 `[example.org/demo/sub::TestValue]`처럼 패키지 경로를 붙입니다. 지원 언어와 환경에 따라 테스트가 없거나 확인되지 않을 수 있습니다.
-5. **검사 중지**로 반복 검사를 끌 수 있습니다. **검토 근거로 수정 요청**에서 내용을 확인하고 전송하면 같은 단계에서 다시 작성합니다. 검사 통과 후에도 사용자가 포함할 변경을 확인하고 승인해야 저장합니다. 오류를 무시하려면 예외 승인이 필요합니다.
-
-검토 모델은 같은 API의 `KIKI_REVIEW_MODEL`을 사용하며 비워 두면 `KIKI_MODEL`을 사용합니다. `KIKI_REVIEW_LIMIT`은 세션당 분석·검토 요청 상한이며 기본 30회입니다. 비용 표시는 API에서 보고한 total_tokens와 사용자가 설정한 `KIKI_REVIEW_USD_PER_MILLION` 단일 요율을 곱한 추정치입니다. 생성 요청·실제 청구액과 다를 수 있습니다. 기본적으로 판정과 승인 이력은 세션 메모리에서 최근 100건을 관리하고 화면에는 최근 6건을 표시합니다.
-
-## 원격 개발
-
-터미널랩 연동은 [WEB 11 개발 계획](PROGRESS.md)과 [연동 설계](TERMINAL_LAB.md)에 정리했습니다. 현재는 Go 연동 규격과 단위 테스트까지 준비한 상태입니다. 아래 실행 방법은 기존 SSH 작업공간용입니다.
-
-원격 Linux 서버의 SSH 비대화형 PATH에 동일한 버전의 `kiki` 실행 파일을 설치하세요. Linux amd64 배포본에는 실행 권한을 부여합니다. 원격 SDK, LSP, 모델 설정은 원격 프로세스 환경에서 준비합니다. 로컬 모델 키는 SSH로 복사하지 않습니다. 호스트 키를 미리 확인하고 비대화형 인증이 가능한 OpenSSH 별칭을 사용하세요.
-
-~~~powershell
-.\kiki-web.exe -register prod production /srv/project
-.\kiki-web.exe -register dev -favorite -writable devbox /home/dev/project
-.\kiki-web.exe -profiles
-.\kiki-web.exe -remote dev -browse
-.\kiki-web.exe -remote dev -tools -forward 8080
-.\kiki-web.exe -remote dev -download build/app
-.\kiki-web.exe -remote dev -tui
-~~~
-
-- 로컬 웹 도구 모드에서는 Ctrl+P → **SSH 작업공간**으로 등록·즐겨찾기·SFTP 목록·연결·종료를 관리합니다. 프로필은 사용자 설정 폴더의 kiki-editor/servers.json에 저장합니다. `KIKI_CONFIG_HOME`과 `KIKI_SSH_CONFIG`로 별도 폴더와 SSH 설정 파일을 선택할 수 있습니다. 경로는 영문·숫자·공백·점·밑줄·하이픈·슬래시를 지원합니다.
-- 기본 읽기 전용은 KIKI 세션에 적용됩니다. 운영 환경에서는 서버 계정의 권한도 제한하세요. 원격 명령은 쓰기 프로필과 명시적인 도구 사용 선택이 모두 필요합니다. SSH 별칭 및 서버가 신뢰할 수 있는지 먼저 확인하세요.
-- SFTP로 목록과 결과물을 가져옵니다. 편집·동기화는 SSH 터널을 통해 원격 Go 엔진에서 직접 처리합니다. 별도의 로컬 미러는 유지하지 않습니다. 승인 시 서버 원본과 비교하고 외부 변경이나 이전 버전은 거부합니다. 연결이 끊기면 재접속해서 저장 상태를 확인하세요. 미리 검토 보관함에 저장한 후보만 동일한 작업공간에서 복원할 수 있습니다.
-- 원격 화면에서 빌드 환경의 local은 해당 서버입니다. 도구 모드에서 실행·중지와 로그, 언어 서버를 사용합니다. 서버에서 직접 실행하는 작업은 최대 24시간이며 탭을 닫으면 중단될 수 있습니다. SSH 서비스 포워딩은 같은 번호의 로컬 루프백 포트 하나를 연결합니다. Ctrl+P의 **Git 변경 비교**는 현재 파일을 HEAD와 비교합니다. 다운로드는 현재 폴더에 같은 이름의 파일이 있으면 중단됩니다.
-
-## 터미널 편집기
-
-~~~powershell
-.\kiki-web.exe -tui .
-.\kiki-web.exe -tui -tools .\example.txt
-~~~
-
-브라우저 없이 파일 하나씩 검토합니다. 위아래 방향키로 파일 또는 변경 블록을 선택하고 j/k로 스크롤합니다. i는 프롬프트, e는 직접 편집, Ctrl+S는 입력 확인, Esc는 취소입니다. 검토 중 y/n으로 각 블록을 포함·제외하고 Enter로 최종 확인한 후 s로 저장합니다. 오류가 있으면 대문자 Y로 예외 승인합니다. x는 폐기, q는 종료입니다.
-
-a는 독립 리뷰, w는 수정 요청, v는 격리 환경 입력입니다. 도구 모드에서 b는 빌드, r은 실행, t는 테스트, !는 셸 선택입니다. 셸에서 exit를 입력하면 편집기로 돌아옵니다. 단색 모드는 NO_COLOR를 설정하세요. 웹의 다중 파일 리뷰·자동 반복 설정은 웹과 데스크톱에서 제공합니다.
-
-## Windows 데스크톱
-
-WebView2 Runtime이 필요합니다. `kiki-desktop.exe`를 실행하면 폴더 또는 파일 선택 창이 열립니다. 명령행에서는 `.\kiki-web.exe -desktop .` 또는 `.\kiki-web.exe -remote dev -desktop`으로 열 수 있습니다. 창을 닫을 때 미저장 변경 손실을 확인합니다. 로컬에서 KIKI_URL과 KIKI_KEY를 지정한 뒤 `.\kiki-web.exe -store-key`를 실행하면 URL별로 Windows 자격 증명 관리자에 저장합니다. 키를 직접 저장하는 경우 URL에 인증 정보를 넣지 마세요. 삭제는 Windows 자격 증명 관리자에서 합니다.
-
-압축을 풀고 PowerShell에서 다음 작업 중 하나를 선택합니다. 설치는 사용자 전용이며 시작 메뉴 바로가기를 만듭니다. 업데이트는 앱을 종료하고 새 배포본에서 실행하세요. 제거 시 사용자 설정과 자격 증명은 유지합니다.
-
-~~~powershell
-.\setup.ps1 -Action Install
-.\setup.ps1 -Action Update
-.\setup.ps1 -Action Remove
-~~~
-
-## 모델 연결
-
-모델을 쓰지 않아도 직접 편집과 리뷰가 가능합니다. 모델을 사용하려면 에디터 실행 전 PowerShell 세션에 Chat Completions 호환 서버를 지정합니다.
-
-~~~powershell
-$env:KIKI_URL = 'http://127.0.0.1:11434/v1/chat/completions'
-$env:KIKI_MODEL = '서버에 등록한 모델명'
-.\kiki-web.exe -gui .\example.txt
-~~~
-
-- 인증이 필요하면 KIKI_KEY를 환경 변수로 설정합니다. 원격 서버는 HTTPS를 권장합니다. 비밀 정보가 포함된 파일은 선택하지 마세요.
-- 선택한 모든 파일이 변경 대상이자 모델 입력입니다. 웹에서 한 번에 최대 16개를 선택합니다. 파일마다 한 번씩 요청하며 나머지 파일 전체를 문맥으로 포함합니다. 과거 대화는 자동 전송하지 않습니다.
-- 웹 기본값은 SSE 스트리밍이며 정상 종료에 finish_reason 값 stop과 [DONE]이 필요합니다. 비스트리밍 서버는 `$env:KIKI_STREAM = '0'`을 사용합니다. 콘솔에서는 일반 JSON 응답을 사용합니다. 모델은 수정된 파일 전체를 반환해야 합니다. 코드 누락과 마크다운 기호를 검토하세요.
-
-## 콘솔
-
-`/show`로 원본을 표시하고 `/edit`로 파일 전체를 입력합니다. 마침표 하나만 있는 줄로 입력을 마치면 마지막 줄바꿈을 추가합니다. 일반 문장은 모델에 전송됩니다. 원본과 후보 전체를 확인하고 `/approve`로 저장하거나 `/reject`로 폐기합니다. `/quit`로 종료합니다.
-
-## 범위와 복구
-
-- 기존 UTF-8 텍스트 파일당 최대 128 KiB입니다. CRLF가 포함된 파일은 새 후보의 줄바꿈을 CRLF로 맞춥니다. 폴더 모드에서 숨김 항목, 심볼릭 링크, node_modules, dist, vendor, target과 Windows Go SDK 폴더는 탐색에서 제외합니다. Git이 설치되어 있으면 브랜치와 변경 상태를 표시합니다.
-- 프로젝트 하나당 프로세스 한 개와 브라우저 한 탭을 권장합니다. 저장 전 외부 변경이나 오래된 승인을 감지하면 덮어쓰지 않습니다. 외부 변경이 있으면 필요한 내용을 별도로 보관하고 제안을 폐기한 후 탐색기를 새로고침하세요. 새로고침은 열린 탭을 초기화합니다.
-- 여러 파일 저장 시 먼저 후보와 원본 백업을 준비합니다. 중간에 교체가 실패하면 앞서 교체한 파일을 되돌립니다. 되돌리기도 실패하면 해당 파일의 .kiki- 백업 경로를 표시합니다. 프로세스 강제 종료나 검사와 교체 사이의 동시 쓰기까지 보호하지는 않습니다. 장기 이력은 Git으로 관리하세요.
-- 저장 전 직접 편집 내용은 브라우저에만 있습니다. 서버를 종료하면 검토 중인 제안과 체크포인트가 사라집니다.
-
-## 개발 및 검증
-
-Go 1.27.5와 Node.js 24로 검증했습니다. React와 CodeMirror를 esbuild로 묶고 Go 실행 파일에 내장합니다. 편집기의 소스는 web/app.jsx, web/editor.jsx, web/style.css입니다. web/kiki.js와 web/kiki.css는 생성 결과물입니다. 웹 변경 후 먼저 번들을 다시 만드세요.
-
-~~~powershell
-npm.cmd ci
-npm.cmd run build
-.\go\bin\go.exe test . ./internal/lab
-.\go\bin\go.exe vet . ./internal/lab
-.\go\bin\go.exe build -o .cache\kiki-check.exe .
-.\go\bin\go.exe build -o kiki-web.exe .
-.\go\bin\go.exe build -ldflags="-H=windowsgui" -o kiki-desktop.exe .
-~~~
-
-웹 터미널 통합 테스트는 Windows의 Edge에서 실행합니다. 로컬 예제와 모의 AI 응답만 사용합니다. SSH 테스트는 loopback에 잠시 테스트 서버를 열고 임시 호스트 키로 검증합니다.
-
-~~~powershell
-node web/terminal.test.mjs
-node web/access.test.mjs
-node web/performance.test.mjs
-node web/projects.test.mjs
-node web/settings.test.mjs
-node web/review.test.mjs
-node web/studio.test.mjs
-# KIKI_WSL을 설정한 격리 검증 환경에서만 실행
-node web/evidence.test.mjs
-$env:Path = "$PWD\go\bin;$env:Path"
-npm.cmd install --prefix .cache/ssh-test ssh2@1.17.0 --ignore-scripts
-node web/terminal-ssh.test.cjs
-node web/remote.test.cjs
-~~~
-
-Git 통합 테스트는 Git과 git-http-backend, OpenSSL 지원 Git 클라이언트가 필요합니다. 임시 인증 도우미와 루프백 HTTPS 저장소만 사용합니다.
-
-~~~powershell
-$env:KIKI_GIT_INTEGRATION = "1"
-.\go\bin\go.exe test -run TestGitLoopback -v .
-Remove-Item Env:KIKI_GIT_INTEGRATION
-~~~
-
-### 배포 검사
-
-Windows에서 `npm.cmd ci` 후 `.\release.ps1`은 웹 번들 생성, Go 기본 테스트와 vet, Windows·Linux 빌드, 패키징, 격리된 테스트 설치와 복원을 진행합니다. `-PriorExecutable`에 신뢰한 이전 버전의 전체 경로를 주면 실제 버전 간 검토 복원과 롤백을 검사합니다. 루트·internal/lab·internal/release 세 패키지를 검사합니다. dist에 버전이 붙은 ZIP, tar.gz 및 SHA-256 목록을 생성합니다.
-
-정식 배포 전 `.\release.ps1 -Full`을 실행합니다. 위 SSH 테스트 의존성, 로컬 Edge, Git과 git-http-backend, Python, .cache/bin/gopls.exe, Go 도구 및 bubblewrap이 준비된 WSL과 KIKI_WSL이 필요합니다. 로컬 리뷰·설정·Git, 공유 로그인·권한 회수, SSH·터미널·모의 포털, 대용량 변경, 명시적 승인, 격리 검사 및 테스트 설치가 모두 통과해야 합니다. 실제 포털 계정·상용 모델과 인터넷 공개 서버는 이 검사에 포함하지 않습니다.
-
-Linux 배포본은 저장소 루트에서 `python3 web/linux-package.test.py dist/KIKI-Editor-Web-1.0.0-linux-amd64.tar.gz`로 체크섬과 실행 권한, 파일 API와 검토 폐기를 확인할 수 있습니다.
-
-환경별 추가 검증은 KIKI_TEST_DESKTOP=1(Windows WebView2), KIKI_WSL=배포판명(격리 검사), KIKI_INTEGRATION=1(로컬 SDK·LSP), KIKI_NATIVE_TESTS=1(KIKI_WSL과 함께 GCC·G++ 격리 컴파일)을 설정하고 Go 테스트를 실행합니다. 웹 통합 테스트는 .cache/kiki-check.exe를 사용합니다. Windows 패키지에는 WebView2 Runtime과 개발 언어별 도구가 포함되지 않습니다.
-
-[개발 현황](PROGRESS.md) · [개발 원칙](AGENTS.md) · [디자인 시안](design-yellow.svg)
-
-리뷰 흐름은 [Zed](https://zed.dev/docs/ai/agent-panel), [Continue](https://docs.continue.dev/ide-extensions/edit/quick-start), [Aider](https://aider.chat/docs/git.html)를 참고했습니다.
+Download packages and SHA-256 checksums from the [primary Gitea release](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/community-v1.2.0-beta.2). The [GitHub releases page](https://github.com/tangt64/kiki-editor/releases) hosts earlier public releases.
