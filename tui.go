@@ -16,6 +16,7 @@ import (
 )
 
 type consoleUI struct {
+	history                              terminalHistory
 	recoveryPath                         string
 	recoveryLock                         *os.File
 	recovery                             tuiRecovery
@@ -75,6 +76,7 @@ func runTUI(path string, enabled bool) error {
 	return e
 }
 func newTerminal(p *project) *consoleUI {
+	p.client = "TUI"
 	m := &consoleUI{p: p, width: 80, height: 24, pad: newBuffer(""), tabs: map[string]tuiTab{}}
 	m.load()
 	if p.single == "" {
@@ -99,13 +101,14 @@ func (m *consoleUI) load() {
 	m.direct, m.compare = false, false
 	m.retryAction, m.retryPrompt, m.requirements = "", "", ""
 }
-func (m *consoleUI) Init() tea.Cmd { return m.tick() }
-func (m *consoleUI) wait() tea.Msg { return <-m.events }
-func (m *consoleUI) start(action string) tea.Cmd {
+func (m *consoleUI) Init() tea.Cmd               { return m.tick() }
+func (m *consoleUI) wait() tea.Msg               { return <-m.events }
+func (m *consoleUI) start(action string) tea.Cmd { return m.startWithThread(action, false) }
+func (m *consoleUI) startWithThread(action string, conversation bool) tea.Cmd {
 	p := m.p
 	path := p.Files[m.index]
 	c := command{Action: action, Version: p.Version, Text: m.input.Value(), Paths: []string{path}, Bases: map[string]string{path: m.base}, Path: path, Confirmed: true, Choice: p.Candidate}
-	if action == "ask" && len(m.scope) > 0 {
+	if !conversation && action == "ask" && len(m.scope) > 0 {
 		c.Paths = nil
 		c.Bases = map[string]string{}
 		for _, name := range p.Files {
@@ -139,6 +142,13 @@ func (m *consoleUI) start(action string) tea.Cmd {
 	}
 	if action == "rewrite" {
 		c.Choice = "repair"
+	}
+	if conversation {
+		c = m.historyCommand("conversation")
+		c.Action = action
+		c.Text = strings.TrimSpace(m.input.Value())
+		c.Paths = []string{c.Path}
+		c.Bases = map[string]string{c.Path: m.base}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
@@ -235,6 +245,19 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case fragment:
 		m.preview += string(v)
 		return m, m.wait
+	case historyReply:
+		m.cancel()
+		m.cancel = nil
+		m.mode = ""
+		id := m.historyThread().ID
+		m.showHistory(id)
+		m.history.scroll = 1 << 28
+		if v.err != nil {
+			m.note = v.err.Error()
+		} else {
+			m.note = "답변 완료 · 코드와 검토 상태 유지"
+		}
+		return m, nil
 	case completed:
 		m.cancel()
 		m.cancel = nil
@@ -313,7 +336,23 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
+	if m.panel == "history" && m.mode == "" {
+		if !ok {
+			return m, nil
+		}
+		return m, m.historyKey(key)
+	}
 	if m.inputMode() {
+		if strings.HasPrefix(m.mode, "history-") && !key.Paste {
+			if k == "esc" {
+				m.mode = ""
+				m.panel = "history"
+				return m, nil
+			}
+			if key.Type == tea.KeyCtrlS || key.Type == tea.KeyF2 {
+				return m, m.submitHistory()
+			}
+		}
 		if m.panel == "scope" {
 			m.scopeKey(key)
 			return m, nil
@@ -571,6 +610,9 @@ func (m *consoleUI) tint(s, c string) string {
 func (m *consoleUI) View() string {
 	p := m.p
 	color := m.tint
+	if m.panel == "history" {
+		return m.historyView()
+	}
 	if m.panel != "" {
 		return m.panelView()
 	}
@@ -593,7 +635,7 @@ func (m *consoleUI) View() string {
 			body = m.base
 		}
 		help = "F2 중지  F3 원본  F4 응답"
-		note = fmt.Sprintf("%s · %d초 · 원본 유지", map[string]string{"ask": "코드 생성", "rewrite": "재작성", "audit": "AI 검토", "verify": "격리 검사"}[m.lastAction], int(m.elapsed.Seconds()))
+		note = fmt.Sprintf("%s · %d초 · 원본 유지", map[string]string{"history-question": "AI 문답", "ask": "코드 생성", "rewrite": "재작성", "audit": "AI 검토", "verify": "격리 검사"}[m.lastAction], int(m.elapsed.Seconds()))
 		if m.stopping {
 			note = "중지 요청 중 · 원본 유지"
 		}
@@ -613,6 +655,10 @@ func (m *consoleUI) View() string {
 		}
 		if name := map[string]string{"new-file": "새 파일 경로 (F2 생성)", "new-folder": "새 폴더 경로 (F2 생성)", "rename-file": "새 파일 이름/경로 (F2 변경)", "model-name": "세션 생성 모델 이름", "reviewer-name": "세션 검토 모델 이름", "model-endpoint": "세션 모델 HTTP 주소 (HTTPS 또는 로컬)", "model-check": "F2 모델 연결 검사 · 프로젝트 코드 미전송"}[m.mode]; name != "" {
 			label = name
+		}
+		if strings.HasPrefix(m.mode, "history-") {
+			label = m.historyLabel()
+			title = "AI 코드 이력 · " + m.historyPath()
 		}
 		if m.mode == "git-confirm" {
 			label = "F2 Git " + m.gitCommand + " 확인 · " + m.gitPath

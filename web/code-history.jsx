@@ -4,6 +4,7 @@ import {
   ArrowUp,
   GitBranch,
   MessagesSquare,
+  RefreshCw,
   Sparkles,
   Trash2,
   X,
@@ -100,6 +101,32 @@ export function CodeHistory({
   const openRef = useRef();
   openRef.current = open;
   const lastDisplay = useRef({});
+  const [epoch, bump] = useState(0);
+  useEffect(() => {
+    function onFocus() {
+      if (!box.current?.open) bump((value) => value + 1);
+    }
+    function onShortcut(event) {
+      if (
+        !disabled &&
+        event.ctrlKey &&
+        event.shiftKey &&
+        event.code === "KeyH" &&
+        !event.repeat &&
+        !event.isComposing &&
+        !document.querySelector("dialog[open]")
+      ) {
+        event.preventDefault();
+        openRef.current();
+      }
+    }
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("keydown", onShortcut);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("keydown", onShortcut);
+    };
+  }, [disabled]);
   useEffect(() => {
     if (pending || dirty || disabled) return;
     const controller = new AbortController();
@@ -118,7 +145,7 @@ export function CodeHistory({
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [pending, dirty, disabled, state.Version, file, doc.Base, call]);
+  }, [pending, dirty, disabled, state.Version, file, doc.Base, call, epoch]);
   useEffect(() => {
     const editor = editorView.current;
     if (pending || dirty || disabled || !editor) return;
@@ -188,6 +215,7 @@ export function CodeHistory({
                 line <
                   t.CurrentLine + t.After.replace(/\n$/, "").split("\n").length,
           );
+      setLevel(result.Level || "중급");
       select(match?.ID || "");
       setView(result);
     });
@@ -233,8 +261,10 @@ export function CodeHistory({
       );
       inform(message);
       results([]);
-      select("");
-      ask("");
+      const same = result.Threads?.some((t) => t.ID === thread?.ID);
+      select(same ? thread.ID : "");
+      if (!same) ask("");
+      if (!question) setLevel(result.Level || "중급");
     });
   }
 
@@ -332,6 +362,7 @@ export function CodeHistory({
         disabled={disabled}
         onClick={() => open()}
         aria-label="AI 코드 이력"
+        title="AI 코드 이력 (Ctrl+Shift+H)"
       >
         <MessagesSquare size={15} />
         {pending ? "AI 질문" : "AI 이력"}
@@ -350,6 +381,9 @@ export function CodeHistory({
           <div className="historyHeading">
             <MessagesSquare size={20} />
             <strong>AI 코드 이력</strong>
+            {view?.Client && (
+              <span className="historyClient">{view.Client}</span>
+            )}
             <span className="cut grow">{thread?.Path || file}</span>
             {thread && (
               <small className={pending ? "pendingHistory" : "savedHistory"}>
@@ -361,6 +395,16 @@ export function CodeHistory({
                     " · " +
                     savedTime(thread.SavedAt)}
               </small>
+            )}
+            {view && mode === "file" && !pending && (
+              <button
+                aria-label="공유 이력 새로고침"
+                title="다른 화면의 최신 문답 확인"
+                disabled={busy}
+                onClick={() => refresh("최신 이력을 불러왔습니다.")}
+              >
+                <RefreshCw size={16} />
+              </button>
             )}
             <button aria-label="AI 코드 이력 닫기" onClick={close}>
               <X size={18} />
@@ -560,6 +604,7 @@ export function CodeHistory({
                     <h3>
                       {pending ? "제안한 변경" : "승인 당시 변경"} ·{" "}
                       {thread.Model}
+                      {thread.Client && " · " + thread.Client}
                     </h3>
                     <div className="historyDiff">
                       <DiffLines text={thread.Before} />
@@ -666,6 +711,11 @@ export function CodeHistory({
                           <p className="historyQuestion">{turn.Question}</p>
                           <div className="historyAuthor">
                             <Sparkles size={15} />
+                            {turn.Client && (
+                              <span className="historyClient">
+                                {turn.Client}
+                              </span>
+                            )}
                             {turn.Model} · {turn.Level}
                             <small>{savedTime(turn.At)}</small>
                           </div>

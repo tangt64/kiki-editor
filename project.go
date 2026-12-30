@@ -54,6 +54,7 @@ type snapshot struct {
 	Final, Checkpoint, Busy                                bool
 }
 type project struct {
+	client                  string
 	codeThreads             map[int]*codeThread
 	intake                  *fileIntake
 	playOnly                bool

@@ -22,7 +22,7 @@ type terminalAction struct{ key, label string }
 
 func (m *consoleUI) actions() []terminalAction {
 	if m.p.Final {
-		return []terminalAction{{"f1", "도움말"}, {"f2", "전체 저장"}, {"f3", "다시 검토"}, {"f4", "이전 파일"}, {"f5", "다음 파일"}, {"f7", "AI 검사"}, {"f9", "폐기"}, {"f10", "종료"}, {"esc", "뒤로"}, {"v", "격리 검사"}, {"ctrl+e", "검토 근거"}}
+		return []terminalAction{{"f1", "도움말"}, {"f2", "전체 저장"}, {"f3", "다시 검토"}, {"f4", "이전 파일"}, {"f5", "다음 파일"}, {"f7", "AI 검사"}, {"f9", "폐기"}, {"f10", "종료"}, {"esc", "뒤로"}, {"v", "격리 검사"}, {"ctrl+e", "검토 근거"}, {"ctrl+j", "AI 이력"}}
 	}
 	if len(m.p.Review) > 0 {
 		rewrite := "재작성"
@@ -32,12 +32,16 @@ func (m *consoleUI) actions() []terminalAction {
 		return []terminalAction{
 			{"f1", "도움말"}, {"f2", "포함"}, {"f3", "제외"}, {"f4", "이전"}, {"f5", "다음"}, {"f6", rewrite},
 			{"f7", "AI검사"}, {"f8", "비교"}, {"f9", "폐기"}, {"f10", "종료"}, {"f11", "설정"}, {"f12", "최종확인"},
-			{"v", "격리 검사"}, {"esc", "뒤로"}, {"ctrl+e", "검토 근거"},
+			{"v", "격리 검사"}, {"esc", "뒤로"}, {"ctrl+e", "검토 근거"}, {"ctrl+j", "AI 이력"},
 		}
+	}
+	label := "AI이력"
+	if m.dirty() {
+		label = "검토"
 	}
 	return []terminalAction{
 		{"f1", "도움말"}, {"f2", "저장검토"}, {"f3", "열기"}, {"f4", "검색"}, {"f5", "실행"}, {"f6", "빌드"},
-		{"f7", "AI요청"}, {"f8", "검토"}, {"f9", "셸"}, {"f10", "종료"}, {"f11", "설정"}, {"f12", "메뉴"},
+		{"f7", "AI요청"}, {"f8", label}, {"f9", "셸"}, {"f10", "종료"}, {"f11", "설정"}, {"f12", "메뉴"},
 		{"ctrl+z", "실행 취소"}, {"ctrl+y", "다시 실행"}, {"ctrl+r", "바꾸기"}, {"ctrl+l", "다음 열린 파일"}, {"test", "테스트"}, {"ctrl+b", "Git 관리"}, {"ctrl+e", "실행 로그"},
 	}
 }
@@ -159,6 +163,10 @@ func (m *consoleUI) panelKey(key tea.KeyMsg) string {
 		}
 		return ""
 	}
+	if m.panel == "help" && key.Type == tea.KeyF8 {
+		m.showHistory("")
+		return ""
+	}
 	if m.panel == "help" {
 		if k == "enter" || k == "f1" {
 			m.panel = ""
@@ -267,6 +275,9 @@ func (m *consoleUI) route(key tea.KeyMsg) string {
 		}
 	}
 	switch k {
+	case "ctrl+j":
+		m.showHistory("")
+		return ""
 	case "ctrl+g", "f1":
 		m.openPanel("help")
 		return ""
@@ -380,6 +391,10 @@ func (m *consoleUI) route(key tea.KeyMsg) string {
 		m.replacement = ""
 		m.openPanel("replace")
 	case "f2", "ctrl+s", "f8":
+		if k == "f8" && !m.dirty() {
+			m.showHistory("")
+			return ""
+		}
 		if m.p.ReadOnly {
 			m.note = "읽기 전용"
 			break

@@ -58,6 +58,7 @@ func runDesktop(path string, enabled bool) error {
 		return e
 	}
 	defer p.root.Close()
+	p.client = "GUI"
 	defer p.closeLinks()
 	p.Tools = findTools(enabled && !p.ReadOnly)
 	l, e := net.Listen("tcp4", "127.0.0.1:0")

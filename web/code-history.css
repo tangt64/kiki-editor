@@ -354,3 +354,18 @@ dialog.codeHistory {
     font-size: 12px;
   }
 }
+
+.historyClient {
+  font:
+    600 11px/1.4 ui-monospace,
+    monospace;
+  letter-spacing: 0.04em;
+  color: var(--green);
+  background: #86dbb310;
+  border: 1px solid #86dbb334;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.historyAuthor {
+  flex-wrap: wrap;
+}

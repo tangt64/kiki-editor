@@ -198,7 +198,7 @@ func (m *consoleUI) panelRows() []string {
 		}
 		return rows
 	case "help":
-		return []string{"파일을 열면 바로 입력합니다.", "F2 검토 → 포함/제외 → F12 최종 확인", "최종 화면에서 F2로 승인 저장", "Ctrl+Z 실행 취소 · Ctrl+Y 다시 실행", "Ctrl+O 열기 · Ctrl+F 검색 · Ctrl+R 바꾸기", "Ctrl+S 검토 · Ctrl+T AI · Ctrl+Q 종료", "Ctrl+P 메뉴 · Esc 뒤로", "빌드·실행·셸은 -tools가 필요합니다."}
+		return []string{"F8 AI 이력 · 검토 중 F1 → F8 또는 Ctrl+J", "파일을 열면 바로 입력합니다.", "F2 검토 → 포함/제외 → F12 최종 확인", "최종 화면에서 F2로 승인 저장", "Ctrl+Z 실행 취소 · Ctrl+Y 다시 실행", "Ctrl+O 열기 · Ctrl+F 검색 · Ctrl+R 바꾸기", "Ctrl+S 검토 · Ctrl+T AI · Ctrl+Q 종료", "Ctrl+P 메뉴 · Esc 뒤로", "빌드·실행·셸은 -tools가 필요합니다."}
 	case "menu":
 		var rows []string
 		for _, a := range m.actions() {

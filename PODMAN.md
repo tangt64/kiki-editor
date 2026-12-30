@@ -1,6 +1,6 @@
 # KIKI Editor · Podman 배포
 
-KIKI Editor 1.2.0-beta.4의 Linux 공유 웹 서버를 rootless Podman으로 빌드하고 실행한다. 기본 이미지 태그는 `localhost/kiki-editor:1.2.0-beta.4`다.
+KIKI Editor 1.2.0-beta.5의 Linux 공유 웹 서버를 rootless Podman으로 빌드하고 실행한다. 기본 이미지 태그는 `localhost/kiki-editor:1.2.0-beta.5`다.
 
 ## 빌드와 실행
 
@@ -19,7 +19,7 @@ bash podman.sh check
 
 | 환경변수 | 기본값 | 용도 |
 |---|---|---|
-| KIKI_IMAGE_NAME | localhost/kiki-editor:1.2.0-beta.4 | 빌드·실행·내보내기 이미지 |
+| KIKI_IMAGE_NAME | localhost/kiki-editor:1.2.0-beta.5 | 빌드·실행·내보내기 이미지 |
 | KIKI_NAME | kiki-editor | 컨테이너 이름 |
 | KIKI_PORT | 8190 | 호스트 127.0.0.1의 포트 |
 | KIKI_PUBLIC_ORIGIN | http://127.0.0.1:호스트포트 | 정확한 브라우저 주소. 경로와 마지막 슬래시 제외 |

@@ -11,17 +11,18 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 )
 
 type codeTurn struct {
+	Client                         string
 	Question, Answer, Level, Model string
 	At                             time.Time
 }
 
 type codeThread struct {
+	Client      string
 	Events      []codeEvent
 	Imported    bool
 	CurrentLine int `json:",omitempty"`
@@ -36,12 +37,15 @@ type codeThread struct {
 }
 
 type codeArchive struct {
+	Schema  int
+	Level   string
 	Days    int
 	Enabled bool
 	Threads []*codeThread
 }
 
 type codeHistoryView struct {
+	Client     string
 	Candidates []*codeThread
 	codeArchive
 	Git string
@@ -69,7 +73,6 @@ func safeQuestion(v string) bool {
 
 const codeHistoryLimit = 8 << 20
 
-var codeHistoryMu sync.Mutex
 var staleThread = errors.New("코드나 대화가 바뀌었습니다. AI 코드 이력을 다시 여세요")
 
 func (p *project) supportsCodeHistory() bool {
@@ -87,7 +90,7 @@ func (p *project) beginCodeThreads() {
 	for _, d := range p.Review {
 		for _, b := range d.Blocks {
 			p.codeThreads[b.ID] = &codeThread{
-				ID: rand.Text(), Revision: rand.Text(), Path: d.Path, Block: b.ID,
+				Client: p.historyClient(), ID: rand.Text(), Revision: rand.Text(), Path: d.Path, Block: b.ID,
 				Prompt: p.Prompt, Feedback: p.Feedback, Model: p.Model, Line: b.At + 1,
 				Before: strings.Join(b.Old, ""), After: strings.Join(b.New, ""),
 			}
@@ -117,7 +120,7 @@ func (p *project) remapCodeThreads(next []proposal) {
 	}
 }
 
-// Caller holds codeHistoryMu. Keep conversations outside the source tree.
+// Caller holds the workspace lease. Keep conversations outside the source tree.
 func (p *project) readCodeArchive() (string, codeArchive, error) {
 	var a codeArchive
 	path, err := p.journalPath(0)
@@ -132,6 +135,18 @@ func (p *project) readCodeArchive() (string, codeArchive, error) {
 	if err != nil || len(raw) > codeHistoryLimit || json.Unmarshal(raw, &a) != nil || slices.Contains(a.Threads, nil) {
 		return "", codeArchive{}, errors.New("AI 코드 이력을 읽을 수 없습니다")
 	}
+	// Schema zero is the original beta.3/beta.4 layout. Upgrade lazily on write.
+	if a.Schema != 0 && a.Schema != 1 {
+		return "", codeArchive{}, errors.New("지원하지 않는 AI 이력 형식입니다. 더 최신 버전을 사용하세요")
+	}
+	if !validHistoryLevel(a.Level) {
+		a.Level = "중급"
+	}
+	for _, t := range a.Threads {
+		if !t.validOrigin() {
+			return "", codeArchive{}, errors.New("AI 이력의 출처가 올바르지 않습니다")
+		}
+	}
 	if a.expire(time.Now().UTC()) {
 		if err := p.writeCodeArchive(path, a); err != nil {
 			return "", codeArchive{}, err
@@ -141,6 +156,7 @@ func (p *project) readCodeArchive() (string, codeArchive, error) {
 }
 
 func (p *project) writeCodeArchive(path string, a codeArchive) error {
+	a.Schema = 1
 	raw, err := json.MarshalIndent(a, "", "  ")
 	if err != nil || len(raw) > codeHistoryLimit {
 		return errors.New("AI 코드 이력 용량 초과 · 이전 기록을 삭제하세요")
@@ -152,8 +168,11 @@ func (p *project) archiveCodeThreads(changes []change, outcome string) error {
 	if len(p.codeThreads) == 0 || !p.supportsCodeHistory() {
 		return nil
 	}
-	codeHistoryMu.Lock()
-	defer codeHistoryMu.Unlock()
+	lease, err := p.lockHistory()
+	if err != nil {
+		return err
+	}
+	defer lease.Close()
 	path, a, err := p.readCodeArchive()
 	if err != nil || !a.Enabled {
 		return err
@@ -186,6 +205,9 @@ func (p *project) archiveCodeThreads(changes []change, outcome string) error {
 					if t.sensitive() {
 						return sensitiveHistory
 					}
+					if n := len(t.Turns); n > 0 {
+						a.Level = t.Turns[n-1].Level
+					}
 					a.Threads = append(a.Threads, t)
 				}
 				shift += len(b.New) - len(b.Old)
@@ -208,13 +230,17 @@ func (p *project) codeHistory(ctx context.Context, c command) (any, error) {
 		return p.askCodeThread(ctx, c)
 	}
 	var view codeHistoryView
+	view.Client = p.historyClient()
 	if c.Choice == "list" && p.access == nil {
 		gitCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 		view.Git, _ = gitRun(gitCtx, p.root.Name(), "log", "-6", "--no-show-signature", "--format=%h %cs %s", "--", c.Path)
 	}
-	codeHistoryMu.Lock()
-	defer codeHistoryMu.Unlock()
+	lease, err := p.lockHistory()
+	if err != nil {
+		return nil, err
+	}
+	defer lease.Close()
 	path, a, err := p.readCodeArchive()
 	if err != nil {
 		return nil, err
@@ -235,6 +261,7 @@ func (p *project) codeHistory(ctx context.Context, c command) (any, error) {
 		return p.manageHistory(c, path, a)
 	case "list", "markers":
 		view.Days = a.Days
+		view.Level = a.Level
 		view.Enabled = a.Enabled
 		if len(p.Review) > 0 {
 			for _, d := range p.Review {
@@ -307,8 +334,11 @@ func (p *project) lookupCodeThread(c command) (*codeThread, error) {
 			return t, nil
 		}
 	} else {
-		codeHistoryMu.Lock()
-		defer codeHistoryMu.Unlock()
+		lease, err := p.lockHistory()
+		if err != nil {
+			return nil, err
+		}
+		defer lease.Close()
 		_, a, err := p.readCodeArchive()
 		if err != nil {
 			return nil, err
@@ -368,11 +398,14 @@ func (p *project) askCodeThread(ctx context.Context, c command) (codeThread, err
 	if strings.TrimSpace(answer) == "" || len(answer) > 8192 {
 		return empty, errors.New("답변이 비어 있거나 너무 깁니다")
 	}
-	codeHistoryMu.Lock()
-	defer codeHistoryMu.Unlock()
 	var a codeArchive
 	var path string
 	if !t.SavedAt.IsZero() {
+		lease, lockErr := p.lockHistory()
+		if lockErr != nil {
+			return empty, lockErr
+		}
+		defer lease.Close()
 		path, a, err = p.readCodeArchive()
 		if err != nil {
 			return empty, err
@@ -386,9 +419,10 @@ func (p *project) askCodeThread(ctx context.Context, c command) (codeThread, err
 	if historySensitive(answer, model) {
 		return empty, sensitiveHistory
 	}
-	t.Turns = append(t.Turns, codeTurn{c.Text, answer, c.Lang, model, time.Now().UTC()})
+	t.Turns = append(t.Turns, codeTurn{Question: c.Text, Answer: answer, Level: c.Lang, Model: model, At: time.Now().UTC(), Client: p.historyClient()})
 	t.Revision = rand.Text()
 	if path != "" {
+		a.Level = c.Lang
 		if err = p.writeCodeArchive(path, a); err != nil {
 			return empty, err
 		}

@@ -1,10 +1,10 @@
 # KIKI Editor
 
-[Primary repository](https://git.vlab.dustbox.kr/dustbox/kiki-editor) · [Project site](https://tangt64.github.io/kiki-editor/) · [Release notes](releases/v1.2.0-beta.4.md)
+[Primary repository](https://git.vlab.dustbox.kr/dustbox/kiki-editor) · [Project site](https://tangt64.github.io/kiki-editor/) · [Release notes](releases/v1.2.0-beta.5.md)
 
 KIKI Editor is a Go-based code editor built around a review-first workflow for coding with language models. The browser editor, terminal UI, and desktop app share the same review engine. You can edit directly, ask a model for changes, inspect the proposed diff, and choose what to save.
 
-The primary repository is [dustbox/kiki-editor on Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor). Get the [v1.2.0-beta.4 web beta](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.4) for Windows x64 or Linux amd64. The [v1.1.0 release](https://github.com/tangt64/kiki-editor/releases/tag/v1.1.0) provides the standalone terminal editor for Linux amd64. See the [terminal setup guide](KE.en.md). The [v1.2.0-beta.1 release](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.1) provides a [Windows x64 desktop beta package](DESKTOP.en.md). The latest desktop release, [v1.2.0-beta.2](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.2), provides the [Ubuntu 24.04 x64 desktop beta](DESKTOP-LINUX.en.md).
+The primary repository is [dustbox/kiki-editor on Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor). Download [v1.2.0-beta.5 on Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.5) or [GitHub](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.5). Choose [Web for Windows x64 or Linux amd64](COMMUNITY.en.md), [ke for Linux amd64](KE.en.md), [Desktop for Windows x64](DESKTOP.en.md) or [Desktop for Ubuntu 24.04 x64](DESKTOP-LINUX.en.md). Verify the archive against the SHA-256 list for your package.
 
 ## Review workflow
 
@@ -60,7 +60,7 @@ bash podman.sh run
 bash podman.sh check
 ~~~
 
-The default image is `localhost/kiki-editor:1.2.0-beta.4`. On first setup, enter a password of at least 12 bytes when prompted. Open [http://127.0.0.1:8190/](http://127.0.0.1:8190/) and sign in with user `demo` and project `demo`. The server port is bound to the host loopback interface. Run `bash podman.sh stop` to stop the container. Account and project data persist under `~/.local/share/kiki-editor` by default. See the [Podman deployment guide](PODMAN.md) for port, storage, and model settings.
+The default image is `localhost/kiki-editor:1.2.0-beta.5`. On first setup, enter a password of at least 12 bytes when prompted. Open [http://127.0.0.1:8190/](http://127.0.0.1:8190/) and sign in with user `demo` and project `demo`. The server port is bound to the host loopback interface. Run `bash podman.sh stop` to stop the container. Account and project data persist under `~/.local/share/kiki-editor` by default. See the [Podman deployment guide](PODMAN.md) for port, storage, and model settings.
 
 ### Terminal editor on Linux
 
@@ -89,3 +89,19 @@ Launch a trusted local project with `-tools` to use supported build and run acti
 ## Releases
 
 Download packages and SHA-256 checksums from [Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases) or [GitHub](https://github.com/tangt64/kiki-editor/releases).
+
+### Shared local history in the beta.5 release
+
+Open the **same project folder** with the same user and settings directory in Web, Desktop and ke. Opening one file directly creates a separate workspace. Enable history to persist approved changes. Pending conversations stay in the review session.
+
+In Web and Desktop, open **AI 이력** or press Ctrl+Shift+H. Refresh to see other clients’ replies. Each new answer identifies the client and explanation level. If another window updated the conversation first, refresh and ask again. To move between operating systems, export JSON under **보관 및 백업**, enable history in the destination project and import the backup there. Keep this plain-text file outside source control. An import never modifies source files or grants approval.
+
+### ke history shortcuts in the beta.5 release
+
+Press F8 in an unmodified file. During review press F1 then F8, or Ctrl+J. F8 alone still compares changes during review.
+
+- Use Left/Right to change blocks and Up/Down to scroll. Choose the explanation level with F3. Press F2 to write a question and F2 to send the before/after block and up to three recent exchanges.
+- F6 requests a new proposal for one file. It sends the full file and up to three exchanges, plus the original request and candidate during review. Review and approve the new proposal before saving.
+- F4 searches project history. Enter opens the selected result. F5 refreshes. F7 toggles plain-text storage. F9 deletes a saved conversation. Confirm changes with uppercase Y or cancel with Esc.
+
+Back up your projects and settings before rollback. Older versions can discard client labels and the preferred explanation level when writing history.

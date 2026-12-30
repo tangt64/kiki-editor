@@ -180,7 +180,7 @@ func (p *project) manageHistory(c command, path string, a codeArchive) (any, err
 		count := 0
 		now := time.Now().UTC()
 		for _, t := range c.Backup.Threads {
-			if t == nil || !p.allowed[t.Path] || len(t.ID) < 26 || len(t.ID) > 32 || strings.Trim(t.ID, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567") != "" || t.Line < 1 || t.Line > 1<<22 || t.SavedAt.IsZero() || t.SavedAt.After(now) || len(t.FileHash) != 64 || len(t.Turns) > 24 || len(t.Events) > 32 || t.Before == t.After {
+			if t == nil || !t.validOrigin() || !p.allowed[t.Path] || len(t.ID) < 26 || len(t.ID) > 32 || strings.Trim(t.ID, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567") != "" || t.Line < 1 || t.Line > 1<<22 || t.SavedAt.IsZero() || t.SavedAt.After(now) || len(t.FileHash) != 64 || len(t.Turns) > 24 || len(t.Events) > 32 || t.Before == t.After {
 				return nil, invalidBackup
 			}
 			if _, err := hex.DecodeString(t.FileHash); err != nil {

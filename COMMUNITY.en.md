@@ -1,4 +1,4 @@
-# KIKI Editor Web 1.2.0-beta.4
+# KIKI Editor Web 1.2.0-beta.5
 
 [한국어](README.md) · English
 
@@ -15,10 +15,10 @@ Use `-Action Update` for an existing installation and `-Action Rollback` to rest
 ## Linux amd64
 
 ```sh
-sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.4-SHA256SUMS.txt
-mkdir -p kiki-1.2.0-beta.4
-tar -xzf KIKI-Editor-Web-1.2.0-beta.4-linux-amd64.tar.gz -C kiki-1.2.0-beta.4
-./kiki-1.2.0-beta.4/kiki -gui ./kiki-1.2.0-beta.4/example.txt
+sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.5-SHA256SUMS.txt
+mkdir -p kiki-1.2.0-beta.5
+tar -xzf KIKI-Editor-Web-1.2.0-beta.5-linux-amd64.tar.gz -C kiki-1.2.0-beta.5
+./kiki-1.2.0-beta.5/kiki -gui ./kiki-1.2.0-beta.5/example.txt
 ```
 
 Extract each update into a separate directory and switch the path you run. Return to the previous directory to roll back the executable. Keep project files and user settings outside versioned package folders.
@@ -41,3 +41,11 @@ Reopen the file and click the **✦ AI** marker or **AI 이력** to continue. If
 - **보관 및 백업** can expire history 7, 30 or 90 days after approval. Expiration runs on access and when changing the setting. By default there is no time limit. Export only the accessible files’ history. A plain-text JSON backup can include private code. Store it outside source control. Detection of sensitive text is best effort. Enable history before importing. Restore skips duplicate and expired records and never restores approval or overwrites project files. The backup limit is 7 MiB.
 
 Back up your projects and settings before rolling back. Writing history in beta.3 can discard timeline events and retention settings introduced in beta.4.
+
+### Shared local history in the beta.5 release
+
+Open the **same project folder** with the same user and settings directory in Web, Desktop and ke. Opening one file directly creates a separate workspace. Enable history to persist approved changes. Pending conversations stay in the review session.
+
+In Web and Desktop, open **AI 이력** or press Ctrl+Shift+H. Refresh to see other clients’ replies. Each new answer identifies the client and explanation level. If another window updated the conversation first, refresh and ask again. To move between operating systems, export JSON under **보관 및 백업**, enable history in the destination project and import the backup there. Keep this plain-text file outside source control. An import never modifies source files or grants approval.
+
+Back up your projects and settings before rollback. Older versions can discard client labels and the preferred explanation level when writing history.
