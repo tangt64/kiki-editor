@@ -39,7 +39,7 @@ func main() {
 	}
 	prefix := "dist/KIKI-Editor-Web-" + version + "-"
 	win, linux := prefix+"windows-amd64.zip", prefix+"linux-amd64.tar.gz"
-	docs := []string{"COMMUNITY.md", "COMMUNITY.en.md", "TERMINAL_LAB.md", "example.txt", "web/portal-launcher.mjs"}
+	docs := []string{"COMMUNITY.md", "COMMUNITY.en.md", "example.txt", "web/portal-launcher.mjs"}
 	packageName := func(path string) string {
 		switch path {
 		case "COMMUNITY.md":

@@ -1,0 +1,232 @@
+.cm-content .codeHistoryLink {
+  margin-left: 18px;
+  color: var(--gold);
+  background: #ffd34e0e;
+  font:
+    12px/1.4 "Segoe UI",
+    "Malgun Gothic",
+    sans-serif;
+  border: 1px solid #ffd34e30;
+  padding: 0 6px;
+  vertical-align: middle;
+  user-select: none;
+}
+dialog.codeHistory {
+  width: min(1000px, 95vw);
+  max-width: 96vw;
+  max-height: 93dvh;
+  padding: 0;
+  text-align: left;
+  color: var(--ink);
+  font-size: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.codeHistory[open] {
+  display: flex;
+  flex-direction: column;
+}
+.historyHeading,
+.historyAuthor,
+.historyChatTop,
+.historyLevels,
+.historyGit summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.historyHeading {
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--edge);
+  font-size: 16px;
+}
+.historyHeading > svg,
+.historyAuthor,
+.pendingHistory {
+  color: var(--gold);
+}
+.historyHeading .cut,
+.codeHistory small,
+.historySource h3,
+.historyGit {
+  color: var(--dim);
+  font-size: 12px;
+}
+.historyHeading .pendingHistory {
+  color: var(--gold);
+}
+.historyHeading .savedHistory {
+  color: var(--green);
+}
+.historyGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+  height: min(68dvh, 610px);
+  min-height: 0;
+}
+.historySource,
+.historyChat {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  min-height: 0;
+  overflow: auto;
+}
+.historySource {
+  background: var(--base);
+  border-right: 1px solid var(--edge);
+}
+.historySource > * {
+  flex: none;
+}
+.historySource select,
+.historyInput,
+.historyIdeas button {
+  background: var(--field);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  padding: 9px;
+}
+.historySource h3 {
+  margin: 3px 0 -6px;
+  font-weight: 500;
+}
+.codeHistory p,
+.historyGit pre,
+.historyDiff {
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+.historyDiff,
+.historyGit pre {
+  font:
+    13px/1.65 Consolas,
+    monospace;
+}
+.historyDiff {
+  border-radius: 6px;
+  overflow: auto;
+  max-height: 31vh;
+}
+.historyDiff div {
+  padding: 4px 12px 4px 28px;
+}
+.historyDiff span {
+  display: inline-block;
+  margin-left: -18px;
+  width: 18px;
+  user-select: none;
+}
+.historyDiff .removed {
+  background: #ff999b10;
+  color: var(--red);
+}
+.historyDiff .added {
+  background: #86dbb315;
+  color: var(--green);
+}
+.historyGit summary {
+  cursor: pointer;
+}
+.historyGit pre {
+  margin-top: 9px;
+}
+.historyPrivacy {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--edge);
+}
+.historyPrivacy label {
+  padding-left: 0;
+}
+.historyTurns {
+  flex: 1;
+  overflow: auto;
+  padding-right: 8px;
+}
+.historyIdeas {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin: 24px 0;
+}
+.historyIdeas button {
+  font-size: 13px;
+}
+.historyQuestion {
+  width: fit-content;
+  max-width: 90%;
+  margin: 8px 0 17px auto;
+  padding: 9px 14px;
+  background: #34332d;
+  border-radius: 12px 12px 2px 12px;
+}
+.historyAuthor {
+  font-size: 13px;
+  font-weight: 600;
+}
+.historyAuthor small {
+  font-weight: 400;
+}
+.historyAnswer {
+  margin: 6px 0 24px;
+  user-select: text;
+}
+.historyLevels {
+  gap: 2px;
+  margin-bottom: 9px;
+}
+.historyLevels button {
+  color: var(--dim);
+  font-size: 12px;
+  padding: 5px 12px;
+}
+.historyLevels [aria-pressed="true"] {
+  color: var(--gold);
+  background: #ffd34e15;
+}
+.historyInput {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.historyInput:focus-within {
+  border-color: var(--gold);
+}
+.historyInput textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  outline: none;
+}
+.codeHistory > p {
+  padding: 12px 20px;
+}
+.codeHistory [role="alert"] {
+  color: var(--red);
+}
+@media (max-width: 720px) {
+  .historyGrid {
+    display: block;
+    overflow: auto;
+    height: auto;
+  }
+  .historySource,
+  .historyChat {
+    padding: 13px;
+  }
+  .historyTurns {
+    flex: none;
+    max-height: 48dvh;
+  }
+  .historyHeading .cut {
+    display: none;
+  }
+  .historyHeading {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+}

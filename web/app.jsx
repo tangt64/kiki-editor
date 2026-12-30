@@ -22,6 +22,7 @@ import {
 import { Playground, Standalone, sendToBook } from "./playground";
 import { readDraft, writeDraft } from "./local-session";
 import { Revision } from "./revise";
+import { CodeHistory } from "./code-history";
 import { Coach } from "./coach";
 import { FlaskConical } from "lucide-react";
 import { Studio } from "./studio";
@@ -176,6 +177,7 @@ function App() {
   const editRef = useRef(),
     playBook = useRef({}),
     playSelection = useRef(),
+    historyEditor = useRef(),
     studio = useRef({ blocks: new Map() }),
     [cursor, point] = useState(null),
     [jumpPos, jumpTo] = useState(null);
@@ -855,6 +857,20 @@ function App() {
           )}
           <div className="crumb cut">
             <span className="cut grow">{source.split("/").join("　/　")}</span>
+            {doc && !s.ReadOnly && !s.Remote && can("propose") && (
+              <CodeHistory
+                key={file + ":" + s.Version}
+                {...{ file, doc, call, focus, pending }}
+                state={s}
+                selection={playSelection}
+                editorView={historyEditor}
+                dirty={dirty(file)}
+                disabled={!!busy || s.Busy}
+                jump={(Line) => jumpTo({
+                  file, Line, Column: 1, history: s.Version, previous: ide.editorProps.loc,
+                })}
+              />
+            )}
             {proposal && (
               <button
                 className="studioOpen"
@@ -928,11 +944,12 @@ function App() {
                 {...ide.editorProps}
                 cursor={output?.html ? point : null}
                 selectionRef={playSelection}
+                editorView={historyEditor}
                 editRef={editRef}
                 loc={
                   jumpPos?.file === file &&
                   jumpPos.previous === ide.editorProps.loc &&
-                  output?.html
+                  (output?.html || jumpPos.history === s.Version)
                     ? jumpPos
                     : ide.editorProps.loc
                 }

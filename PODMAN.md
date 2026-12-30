@@ -1,6 +1,6 @@
 # KIKI Editor · Podman 배포
 
-WEB 18 작업 트리의 Linux 공유 웹 서버용이다. 정식 배포 버전과 구분하기 위해 로컬 이미지 이름은 `localhost/kiki-editor:web18`로 정했다. 실행 파일의 버전 표시는 기존 1.0.0이다. 테스트한 환경은 Rocky Linux 9, amd64, rootless Podman 5다.
+KIKI Editor 1.2.0-beta.3의 Linux 공유 웹 서버를 rootless Podman으로 빌드하고 실행한다. 기본 이미지 태그는 `localhost/kiki-editor:1.2.0-beta.3`다.
 
 ## 빌드와 실행
 
@@ -19,7 +19,7 @@ bash podman.sh check
 
 | 환경변수 | 기본값 | 용도 |
 |---|---|---|
-| KIKI_IMAGE_NAME | localhost/kiki-editor:web18 | 빌드·실행·내보내기 이미지 |
+| KIKI_IMAGE_NAME | localhost/kiki-editor:1.2.0-beta.3 | 빌드·실행·내보내기 이미지 |
 | KIKI_NAME | kiki-editor | 컨테이너 이름 |
 | KIKI_PORT | 8190 | 호스트 127.0.0.1의 포트 |
 | KIKI_PUBLIC_ORIGIN | http://127.0.0.1:호스트포트 | 정확한 브라우저 주소. 경로와 마지막 슬래시 제외 |
@@ -27,8 +27,8 @@ bash podman.sh check
 | KIKI_MODEL_SECRET | 미설정 | KIKI_KEY로 전달할 Podman secret 이름 |
 
 - `admin/team.accounts.json`은 계정·프로젝트 설정이다. 컨테이너에서는 읽기 전용이다. Root는 컨테이너 기준 `/projects/demo` 형식으로 지정한다. 계정 파일 변경 시 기존 세션이 만료된다.
-- `private/`에 사용자 설정·검토 보관본·승인 기록을 보존한다. 보관본은 평문이다.
-- `projects/demo/`에 편집 파일을 넣는다. 사용자마다 프로젝트 디렉터리를 분리한다. 공유 모드의 직접 열린 폴더에서는 셸, Git 작업, 빌드가 차단된다. 터미널랩의 실제 VM은 [별도 연결 설정](TERMINAL_LAB.md)이 필요하다.
+- `private/`에 사용자 설정·검토 보관본·승인 기록을 보존한다. 프로젝트에서 AI 코드 이력 저장을 켜면 승인한 블록과 문답도 이 위치에 사용자별로 저장된다. 보관본과 AI 이력은 평문이다.
+- `projects/demo/`에 편집 파일을 넣는다. 사용자마다 프로젝트 디렉터리를 분리한다. 공유 모드의 직접 열린 폴더에서는 셸, Git 작업, 빌드가 차단된다.
 - 실행 중 `podman logs kiki-editor`로 상태를 확인한다. `bash podman.sh stop`은 컨테이너를 정지·제거하고 호스트 파일을 유지한다. 변경한 환경이나 새 이미지를 적용하려면 stop 후 run한다. 부팅 시 자동 시작은 별도 서비스 설정이 필요하다.
 
 ## 이미지 이동과 업데이트

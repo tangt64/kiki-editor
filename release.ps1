@@ -24,7 +24,7 @@ try{
  Invoke-KikiCheck go ($flags+@("kiki-web.exe","."))
  $env:KIKI_TEST_EXE=Join-Path $PSScriptRoot "kiki-web.exe"
  $version=(& $env:KIKI_TEST_EXE -version).Split(" ")[-1]
- if($version -notmatch '^\d+\.\d+\.\d+$'){throw "Invalid release version"}
+ if($version -notmatch '^\d+\.\d+\.\d+(-beta\.[1-9]\d*)?$'){throw "Invalid release version"}
  $env:GOOS="linux"
  Invoke-KikiCheck go ($flags+@(".cache/release/kiki","."))
  $env:GOOS="windows"

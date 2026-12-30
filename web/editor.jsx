@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useRef } from "react";
+import { historyLinks } from "./history-links";
 import { basicSetup } from "codemirror";
 import { EditorView, Decoration, keymap, ViewPlugin } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
@@ -104,6 +105,7 @@ export function Editor({
   update,
   cursor,
   selectionRef,
+  editorView,
   editRef,
   rows,
   focus,
@@ -223,12 +225,13 @@ export function Editor({
           if (u.selectionSet && !rows)
             methods.current.cursor?.(u.state.selection.main.head);
         }),
-        rows ? visibleDiff(model) : [],
+        rows ? visibleDiff(model) : editorView ? historyLinks : [],
       ],
     });
     const v = new EditorView({ state, parent: mount.current });
 
     editor.current = v;
+    if (editorView) editorView.current = v;
     if (selectionRef)
       selectionRef.current = (range = false) => {
         const { from, to } = v.state.selection.main;
@@ -242,6 +245,7 @@ export function Editor({
           v.dispatch({ changes });
       };
     return () => {
+      if (editorView) editorView.current = null;
       if (selectionRef) selectionRef.current = null;
       if (editRef) editRef.current = null;
       v.destroy();

@@ -1,4 +1,4 @@
-# KIKI Editor Web 1.0.1
+# KIKI Editor Web 1.2.0-beta.3
 
 한국어 · [English](README.en.md)
 
@@ -15,10 +15,10 @@
 ## Linux amd64
 
 ```sh
-sha256sum -c --ignore-missing KIKI-Editor-Web-1.0.1-SHA256SUMS.txt
-mkdir -p kiki-1.0.1
-tar -xzf KIKI-Editor-Web-1.0.1-linux-amd64.tar.gz -C kiki-1.0.1
-./kiki-1.0.1/kiki -gui ./kiki-1.0.1/example.txt
+sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.3-SHA256SUMS.txt
+mkdir -p kiki-1.2.0-beta.3
+tar -xzf KIKI-Editor-Web-1.2.0-beta.3-linux-amd64.tar.gz -C kiki-1.2.0-beta.3
+./kiki-1.2.0-beta.3/kiki -gui ./kiki-1.2.0-beta.3/example.txt
 ```
 
 업데이트는 새 버전 폴더에 풀어 실행 경로를 변경합니다. 이전 폴더로 돌아가면 실행 파일을 롤백할 수 있습니다. 프로젝트와 사용자 설정은 버전 폴더 밖에 보관하세요.
@@ -26,3 +26,11 @@ tar -xzf KIKI-Editor-Web-1.0.1-linux-amd64.tar.gz -C kiki-1.0.1
 ## 모델 연결
 
 선택한 OpenAI 호환 Chat Completions API를 `KIKI_URL`과 `KIKI_MODEL`로 지정합니다. 필요한 키는 `KIKI_KEY` 환경 변수로 전달합니다. 모델에 전송할 파일 목록과 원본·후보 비교를 확인하세요. 로컬 앱에 모델과 계정은 직접 설정합니다.
+
+## AI 코드 이력
+
+검토 중 **AI 질문**을 누르고 변경 블록과 설명 수준을 선택하세요. 모델에는 해당 블록의 변경 전후 코드, 최근 문답 최대 3개와 새 질문이 전달됩니다. 저장하려면 변경 내용을 검토하고 승인하세요.
+
+**이 프로젝트의 AI 코드 이력 저장**을 켜면 승인한 블록, 요청과 문답이 개인 설정 폴더에 평문으로 보관됩니다. 기본값은 꺼짐이며 프로젝트당 최대 100블록과 8 MiB, 블록당 24개 질문을 지원합니다. 승인 전 대화는 검토 세션 동안 유지됩니다. 개별 대화는 **삭제**로 지울 수 있습니다.
+
+파일을 다시 열고 줄 옆 **✦ AI** 또는 **AI 이력**에서 후속 질문을 하세요. 파일이 달라지면 이력 창에서 승인 당시 변경을 확인하세요. 로컬 Git 프로젝트에는 승인 시점 HEAD와 파일의 최근 커밋도 표시됩니다. 공유 서버에서는 모델 요청에 `send_to_model` 권한이 필요합니다.

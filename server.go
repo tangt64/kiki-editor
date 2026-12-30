@@ -143,6 +143,14 @@ func webHandler(p *project, host, key string, recovery *localResume) http.Handle
 			}
 		}
 		switch c.Action {
+		case "codeHistory":
+			view, err := p.codeHistory(r.Context(), c)
+			if err != nil {
+				fail(err)
+				return
+			}
+			enc.Encode(view)
+			return
 		case "coach":
 			answer, err := p.coach(r.Context(), c)
 			if err != nil {

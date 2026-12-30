@@ -38,6 +38,7 @@ func (p *project) revise(c command) error {
 	if len(list) == 0 {
 		return errors.New("남은 변경이 없습니다. 원본을 유지하려면 폐기하세요")
 	}
+	p.remapCodeThreads(list)
 	p.Review = list
 	p.Final = false
 	p.refreshReview()

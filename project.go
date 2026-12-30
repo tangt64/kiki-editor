@@ -17,8 +17,9 @@ import (
 )
 
 type command struct {
-	Slot     int
-	Settings options
+	Thread, ThreadRevision string
+	Slot                   int
+	Settings               options
 	buildOptions
 	Lang                       string
 	Modes                      map[string]string
@@ -51,6 +52,7 @@ type snapshot struct {
 	Final, Checkpoint, Busy                                bool
 }
 type project struct {
+	codeThreads             map[int]*codeThread
 	intake                  *fileIntake
 	playOnly                bool
 	savedSlot               int
@@ -220,6 +222,7 @@ func (p *project) validate(inputs []change) error {
 
 func (p *project) start(inputs []change, list []proposal, prompt, feedback string) {
 	p.failed = nil
+	p.codeThreads = nil
 	p.Review = list
 	p.inputs = inputs
 	p.Prompt = prompt
@@ -235,6 +238,7 @@ func (p *project) start(inputs []change, list []proposal, prompt, feedback strin
 func (p *project) end(msg string) {
 	p.Final = false
 	p.failed = nil
+	p.codeThreads = nil
 	p.Review = nil
 	p.inputs = nil
 	p.Paths = nil
@@ -389,7 +393,11 @@ func (p *project) act(c command) error {
 			p.Step++
 		}
 		paths := p.Paths
+		historyErr := p.archiveCodeThreads(changes, outcome)
 		p.end(fmt.Sprintf("%d개 파일 저장 완료", len(changes)))
+		if historyErr != nil {
+			p.Result += " · AI 코드 이력 저장 실패"
+		}
 		if p.Step < len(p.Plan) {
 			p.Paths = paths
 		}
@@ -499,6 +507,7 @@ func (p *project) generate(ctx context.Context, c command, send func(token) erro
 	}
 	p.Generation++
 	p.start(inputs, list, prompt, feedback)
+	p.beginCodeThreads()
 	p.refreshReview()
 	if c.Action == "rewrite" {
 		p.record("재작성")

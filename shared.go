@@ -95,6 +95,8 @@ func (s *accessSession) permit(c command) bool {
 		return s.portal == nil && s.allowed(lab.Propose)
 	case "edit", "revise", "restore", "decide", "final", "reject", "back", "abandon", "format", "settings", "journal":
 		return s.allowed(lab.Propose)
+	case "codeHistory":
+		return s.portal == nil && s.project != nil && s.allowed(lab.Read, lab.Propose) && (c.Choice != "ask" || s.allowed(lab.SendToModel))
 	case "coach", "ask", "rewrite", "next", "criteria", "audit":
 		return s.allowed(lab.Propose, lab.SendToModel)
 	case "approve":
