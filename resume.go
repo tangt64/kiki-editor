@@ -58,6 +58,9 @@ func (p *project) journalPath(slot int) (string, error) {
 }
 
 type journal struct {
+	Turns                                              int             `json:",omitempty"`
+	From                                               string          `json:",omitempty"`
+	Draft                                              *pendingReview  `json:",omitempty"`
 	Execution                                          *executionProof `json:"Execution,omitempty"`
 	Scope                                              lab.Scope
 	Expires                                            time.Time
@@ -129,6 +132,9 @@ func (p *project) saveJournal(expires time.Time) error {
 		}
 		j.Changes = append(j.Changes, change{d.Path, d.Base, text})
 	}
+	if err := p.attachPending(&j); err != nil {
+		return err
+	}
 	if e := p.writeJournal(j); e != nil {
 		return e
 	}
@@ -138,7 +144,20 @@ func (p *project) saveJournal(expires time.Time) error {
 }
 
 // Keep the last explicit checkpoint current only while its owner is active.
-func (p *project) syncJournal(action string) {
+func (p *project) syncJournal(action string) error {
+	lock, err := p.activeJournal()
+	if err != nil {
+		p.Result = err.Error()
+		p.resetEvidence(false)
+		return err
+	}
+	if lock != nil {
+		defer lock.Close()
+	}
+	p.syncJournalLocked(action)
+	return nil
+}
+func (p *project) syncJournalLocked(action string) {
 	if p.savedDigest == "" {
 		return
 	}
@@ -147,6 +166,17 @@ func (p *project) syncJournal(action string) {
 		if len(p.Review) > 0 {
 			e = p.saveJournal(p.savedUntil)
 		} else {
+			if j.Draft != nil {
+				path, err := p.journalPath(p.savedSlot)
+				if err == nil {
+					err = os.Remove(path)
+				}
+				if err != nil {
+					p.Result += " · 임시 문답 삭제 실패"
+				}
+				p.savedDigest = ""
+				return
+			}
 			j.Changes = nil
 			j.Inputs = nil
 			j.History = p.History
@@ -158,20 +188,39 @@ func (p *project) syncJournal(action string) {
 		e = errors.New("다른 세션의 보관본 변경")
 	}
 	if e != nil {
-		p.savedDigest = ""
+		if len(p.Review) == 0 {
+			p.savedDigest = ""
+		}
 		p.Result += " · 보관본 동기화 실패. 프로젝트 메뉴에서 확인하세요."
 	}
 }
+
+type journalInfo struct {
+	journal
+	Pending, Conflict bool
+}
+
 func (p *project) journalAction(c command) (any, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if c.Slot < 0 || c.Slot > 4 || p.ReadOnly || p.Busy || c.Version != p.Version {
 		return nil, errors.New("현재 작업 상태를 새로고침하세요")
 	}
+	lock, err := p.journalLock(c.Slot)
+	if err != nil {
+		return nil, err
+	}
+	defer lock.Close()
 	if c.Choice == "delete" && c.Confirmed {
+		if old, err := p.readSlot(c.Slot); err == nil && old.Draft != nil && old.Digest != c.Text {
+			return nil, pendingConflict
+		}
 		path, e := p.journalPath(c.Slot)
 		if e != nil {
 			return nil, e
+		}
+		if c.Slot == p.savedSlot && p.PendingQA && p.savedDigest != "" {
+			return nil, errors.New("진행 중인 검토에서 폐기를 선택하세요")
 		}
 		if c.Slot == p.savedSlot {
 			p.savedDigest = ""
@@ -192,6 +241,15 @@ func (p *project) journalAction(c command) (any, error) {
 				return nil, errors.New("대상 파일 접근 불가")
 			}
 		}
+		if p.validate(j.Inputs) != nil {
+			for i := range j.Changes {
+				base, e := p.read(j.Changes[i].Path)
+				if e != nil {
+					return nil, e
+				}
+				j.Changes[i].Base = base
+			}
+		}
 		return exactProposals(j.Changes), nil
 	}
 	if c.Choice == "info" {
@@ -199,15 +257,26 @@ func (p *project) journalAction(c command) (any, error) {
 		conflict := pending && p.validate(j.Inputs) != nil
 		j.Inputs = nil
 		j.Changes = nil
-		return struct {
-			journal
-			Pending, Conflict bool
-		}{j, pending, conflict}, nil
+		if j.Draft != nil {
+			for _, t := range j.Draft.Threads {
+				if t != nil {
+					j.Turns += len(t.Turns)
+				}
+			}
+			j.From = j.Draft.Client
+			j.Draft = nil
+		}
+		return journalInfo{j, pending, conflict}, nil
 	}
 	if !c.Confirmed || c.Text != j.Digest {
 		return nil, errors.New("보관본을 다시 확인하세요")
 	}
 	if c.Choice == "save" && (c.ID == 1 || c.ID == 7 || c.ID == 30) {
+		if p.PendingQA && (c.Slot != p.savedSlot || !c.IncludeQA || p.savedDigest != j.Digest) {
+			return nil, pendingConflict
+		}
+		oldQA := p.PendingQA
+		p.PendingQA = c.IncludeQA
 		oldSlot, oldRules := p.savedSlot, p.savedRules
 		p.savedSlot = c.Slot
 		p.savedRules = ""
@@ -216,6 +285,7 @@ func (p *project) journalAction(c command) (any, error) {
 		}
 		err := p.saveJournal(time.Now().Add(time.Duration(c.ID) * 24 * time.Hour))
 		if err != nil {
+			p.PendingQA = oldQA
 			p.savedSlot, p.savedRules = oldSlot, oldRules
 		}
 		return true, err
@@ -233,7 +303,18 @@ func (p *project) journalAction(c command) (any, error) {
 	if len(list) == 0 || j.Step < 0 || j.Step > len(j.Plan) {
 		return nil, errors.New("복원할 수 없는 후보입니다")
 	}
+	if j.Draft != nil && (p.access != nil || !p.supportsCodeHistory()) {
+		return nil, staleThread
+	}
+	threads, err := j.pendingThreads(list)
+	if err != nil {
+		return nil, err
+	}
 	p.start(j.Inputs, list, j.Prompt, j.Feedback)
+	p.resetEvidence(false)
+	p.Resumed = true
+	p.PendingQA = j.Draft != nil
+	p.codeThreads = threads
 	p.Plan = j.Plan
 	p.Step = j.Step
 	p.repairs = j.Repairs

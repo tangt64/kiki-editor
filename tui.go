@@ -16,6 +16,7 @@ import (
 )
 
 type consoleUI struct {
+	locker                               reviewLocker
 	history                              terminalHistory
 	recoveryPath                         string
 	recoveryLock                         *os.File
@@ -336,6 +337,19 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, nil
 	}
+	if m.panel == "locker" && m.mode == "" {
+		if ok && key.Type == tea.KeyF10 && !key.Paste {
+			m.panel = ""
+			if !m.anyDirty() && (len(p.Review) == 0 || p.PendingQA) {
+				return m, tea.Quit
+			}
+			return m, nil
+		}
+		if ok {
+			m.lockerKey(key)
+		}
+		return m, nil
+	}
 	if m.panel == "history" && m.mode == "" {
 		if !ok {
 			return m, nil
@@ -469,6 +483,12 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.note = ""
 		if k == "Y" {
 			if mode == "quit" {
+				if len(p.Review) > 0 {
+					act("reject", "", false)
+					if len(p.Review) > 0 {
+						return m, nil
+					}
+				}
 				m.removeRecovery()
 				return m, tea.Quit
 			}
@@ -483,6 +503,9 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	pending := len(p.Review) > 0
 	switch k {
 	case "q", "ctrl+c":
+		if p.PendingQA && !m.anyDirty() {
+			return m, tea.Quit
+		}
 		if pending || m.anyDirty() {
 			m.mode = "quit"
 			m.note = "변경 폐기 후 종료 Y / 취소 Esc"

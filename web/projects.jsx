@@ -49,7 +49,7 @@ export function Projects({
     [message, write] = useState(""),
     [trust, tools] = useState(false),
     [lastURL, setLastURL] = useState(""),
-    [days, keep] = useState(7);
+    [includeQA,shareQA]=useState(!!s.PendingQA),[days, keep] = useState(7);
   const api = (Choice, data = {}) =>
     call(
       ["save", "delete", "resume", "archive", "compare"].includes(Choice)
@@ -87,9 +87,9 @@ export function Projects({
     const opening = action === "open" || action === "clone";
     const detail = archive
       ? action === "compare"
-        ? "보관된 원본과 후보를 화면에 표시합니다."
+        ? j?.Conflict?"현재 디스크 파일과 보관한 후보를 비교합니다.":"보관된 원본과 후보를 화면에 표시합니다."
         : action === "save"
-          ? "원본·후보·요구사항과 검사 근거를 이 컴퓨터에 평문으로 보관합니다. 선택한 칸의 보관본을 교체합니다."
+          ? "원본·후보·요구사항과 검사 근거"+(includeQA?" 및 문답":"")+"를 이 컴퓨터에 평문으로 보관합니다. 선택한 칸의 보관본을 교체합니다."
           : action === "resume"
             ? "기존 검사와 결정은 기록으로만 남고 블록을 다시 검토합니다."
             : "선택한 칸의 보관본을 삭제합니다."
@@ -121,6 +121,7 @@ export function Projects({
         Text: archive ? j?.Digest || "" : text,
         Lang: r?.Revision,
         Override: trust,
+        IncludeQA:action==="save"&&includeQA,
         ID: days,
         Plan: action === "save" ? [rules] : [],
       });
@@ -139,6 +140,7 @@ export function Projects({
         await refresh();
       } else if (["star", "forget", "save", "delete"].includes(action)) {
         await reload();
+        if(action==="save"||action==="delete"){window.dispatchEvent(new Event("kiki-journal")); if(action==="save"&&includeQA)await refresh()}
         note(
           labels[action] ? labels[action] + " 완료" : "목록을 갱신했습니다.",
         );
@@ -421,6 +423,7 @@ export function Projects({
                   </option>
                 ))}
               </select>
+              {!s.Remote&&!s.Beta&&<label><input type="checkbox" checked={includeQA} disabled={!!s.PendingQA} onChange={e=>shareQA(e.target.checked)}/>문답 함께 보관</label>}
               {button("save", "", "", !j)}
             </div>
           )}
@@ -435,11 +438,12 @@ export function Projects({
               </h4>
               <small>{new Date(j.Expires).toLocaleString()}까지 보관</small>
               <p>{j.Prompt || "직접 편집"}</p>
+              {j.From&&<small>{j.From} · 문답 {j.Turns||0}개 · 복구 후 재검토</small>}
               <p>{j.Rules || j.Audit?.Requirements?.join("\n")}</p>
               {j.Feedback && <p>재작성 요청 · {j.Feedback}</p>}
               {j.Candidate && <small>후보 {j.Candidate.slice(0, 8)}</small>}
               {j.Conflict && (
-                <p role="alert">원본 변경 감지 · 복원을 중단했습니다.</p>
+                <p role="alert">원본 변경 감지 · 복원을 중단했습니다. 보관 코드 비교에서 최신 파일과 후보를 확인하세요.</p>
               )}
               <div className="projectLine">
                 {j.Pending &&
@@ -452,7 +456,7 @@ export function Projects({
                   <summary>{d.Path}</summary>
                   {d.Blocks.map((b) => (
                     <pre className="archiveDiff" key={b.ID}>
-                      <small>원본 {b.At + 1}행</small>
+                      <small>{j.Conflict?"현재 파일":"원본"} {b.At + 1}행</small>
                       {b.Old?.map((line, i) => (
                         <span className="red" key={"d" + i}>
                           − {line}

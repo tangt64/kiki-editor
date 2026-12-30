@@ -120,9 +120,12 @@ export function CodeHistory({
         openRef.current();
       }
     }
+    function onQuestions(){if(!disabled&&!document.querySelector("dialog[open]"))openRef.current()}
+    window.addEventListener("kiki-open-questions", onQuestions);
     window.addEventListener("focus", onFocus);
     window.addEventListener("keydown", onShortcut);
     return () => {
+      window.removeEventListener("kiki-open-questions",onQuestions);
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("keydown", onShortcut);
     };

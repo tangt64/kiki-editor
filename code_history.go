@@ -362,6 +362,19 @@ func (p *project) askCodeThread(ctx context.Context, c command) (codeThread, err
 	if !c.Confirmed || !slices.Contains([]string{"초급", "중급", "고급"}, c.Lang) || !safeQuestion(c.Text) {
 		return empty, errors.New("질문과 전송 범위를 확인하세요. 민감 정보 없이 500자까지 입력할 수 있습니다")
 	}
+	if p.PendingQA {
+		lock, e := p.activeJournal()
+		if e != nil {
+			return empty, e
+		}
+		if lock == nil {
+			return empty, pendingConflict
+		}
+		lock.Close()
+		if e = p.validate(p.inputs); e != nil {
+			return empty, e
+		}
+	}
 	t, err := p.lookupCodeThread(c)
 	if err != nil {
 		return empty, err
@@ -419,8 +432,16 @@ func (p *project) askCodeThread(ctx context.Context, c command) (codeThread, err
 	if historySensitive(answer, model) {
 		return empty, sensitiveHistory
 	}
+	oldRevision := t.Revision
 	t.Turns = append(t.Turns, codeTurn{Question: c.Text, Answer: answer, Level: c.Lang, Model: model, At: time.Now().UTC(), Client: p.historyClient()})
 	t.Revision = rand.Text()
+	if path == "" && p.PendingQA {
+		if err := p.savePendingAnswer(); err != nil {
+			t.Revision = oldRevision
+			t.Turns = t.Turns[:len(t.Turns)-1]
+			return empty, err
+		}
+	}
 	if path != "" {
 		a.Level = c.Lang
 		if err = p.writeCodeArchive(path, a); err != nil {

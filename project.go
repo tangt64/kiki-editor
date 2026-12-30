@@ -17,6 +17,7 @@ import (
 )
 
 type command struct {
+	IncludeQA              bool
 	Days                   int
 	Backup                 *codeBackup
 	Thread, ThreadRevision string
@@ -35,6 +36,7 @@ type command struct {
 	Bases       map[string]string
 }
 type snapshot struct {
+	PendingQA, Resumed        bool
 	StorageLimit, StorageUsed int64
 	Beta, PreviewRun          bool
 	Generation                int
@@ -224,6 +226,7 @@ func (p *project) validate(inputs []change) error {
 }
 
 func (p *project) start(inputs []change, list []proposal, prompt, feedback string) {
+	p.Resumed = false
 	p.failed = nil
 	p.codeThreads = nil
 	p.Review = list
@@ -239,6 +242,8 @@ func (p *project) start(inputs []change, list []proposal, prompt, feedback strin
 }
 
 func (p *project) end(msg string) {
+	p.Resumed = false
+	p.PendingQA = false
 	p.Final = false
 	p.failed = nil
 	p.codeThreads = nil
@@ -286,6 +291,17 @@ func (p *project) allowedAction(c command) error {
 func (p *project) act(c command) error {
 	if e := p.allowedAction(c); e != nil {
 		return e
+	}
+	lock, err := p.activeJournal()
+	if err != nil {
+		if c.Action != "reject" {
+			return err
+		}
+		// A stale window may close its own copy, never the newer review.
+		p.savedDigest = ""
+	}
+	if lock != nil {
+		defer lock.Close()
 	}
 	p.Saved = nil
 	switch c.Action {
@@ -418,7 +434,7 @@ func (p *project) act(c command) error {
 	p.FailedReview = p.failed != nil && maps.Equal(p.failed, p.candidates())
 	p.refreshReview()
 	p.Version++
-	p.syncJournal(c.Action)
+	p.syncJournalLocked(c.Action)
 	return nil
 }
 
@@ -507,6 +523,13 @@ func (p *project) generate(ctx context.Context, c command, send func(token) erro
 	if e = p.validate(inputs); e != nil {
 		return e
 	}
+	lock, err := p.activeJournal()
+	if err != nil {
+		return err
+	}
+	if lock != nil {
+		defer lock.Close()
+	}
 	if c.Action == "ask" {
 		p.Plan = append([]string{prompt}, c.Plan...)
 		p.Step = 0
@@ -534,7 +557,7 @@ func (p *project) generate(ctx context.Context, c command, send func(token) erro
 	p.Saved = nil
 	p.FailedReview = p.failed != nil && maps.Equal(p.failed, p.candidates())
 	p.Version++
-	p.syncJournal(c.Action)
+	p.syncJournalLocked(c.Action)
 	return nil
 }
 

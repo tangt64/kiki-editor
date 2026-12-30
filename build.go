@@ -544,7 +544,10 @@ func (p *project) build(ctx context.Context, c command, emit func(string) error)
 			p.FailedReview = false
 			p.failed = nil
 		}
-		p.syncJournal("verification")
+		if err := p.syncJournal("verification"); err != nil {
+			p.mu.Unlock()
+			return buildResult{}, err
+		}
 	}
 	p.mu.Unlock()
 	return buildResult{log.buf.String(), e == nil, time.Since(start).Milliseconds()}, nil

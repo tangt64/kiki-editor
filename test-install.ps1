@@ -16,6 +16,9 @@ Test-KikiHash (Join-Path $PSScriptRoot "kiki-web.exe") $current
 & $setup -Web -Action Install -TestInstall
 Test-KikiHash $installed $current
 $settings=Join-Path $testDir "profile"
+$project=Join-Path $testDir "project"
+New-Item -ItemType Directory -Path $project | Out-Null
+Copy-Item -LiteralPath (Join-Path $testDir "example.txt") -Destination $project
 $previous=$current
 if($PriorExecutable){
  $previous=(Get-FileHash -LiteralPath $PriorExecutable).Hash
@@ -23,7 +26,7 @@ if($PriorExecutable){
  Copy-Item -LiteralPath $PriorExecutable -Destination $installed -Force
 }
 function Invoke-KikiSmoke([string]$Mode){
- node (Join-Path $PSScriptRoot "web\distribution.test.mjs") $installed $testDir $settings $Mode
+ node (Join-Path $PSScriptRoot "web\distribution.test.mjs") $installed $project $settings $Mode
  if($LASTEXITCODE){throw "Distribution test failed"}
 }
 Invoke-KikiSmoke "prepare"

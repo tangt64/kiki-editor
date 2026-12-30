@@ -43,6 +43,7 @@ func (m *consoleUI) enableRecovery() {
 	}
 	raw, e := os.ReadFile(m.recoveryPath)
 	if os.IsNotExist(e) {
+		m.openLocker(0, true)
 		return
 	}
 	if e != nil || len(raw) > 8<<20 || json.Unmarshal(raw, &m.recovery) != nil {
@@ -81,6 +82,9 @@ func (m *consoleUI) checkpoint() {
 		add(j.Active, m.base, m.pad)
 	}
 	for _, d := range m.p.Review {
+		if m.p.PendingQA {
+			break
+		}
 		text, e := d.compose(false)
 		if e != nil {
 			return
@@ -88,7 +92,9 @@ func (m *consoleUI) checkpoint() {
 		j.Candidates = append(j.Candidates, change{d.Path, d.Base, text})
 	}
 	j.Blocked = m.p.Audit != nil && m.p.Audit.Blocked || m.p.FailedReview
-	j.Prompt = m.p.Prompt
+	if !m.p.PendingQA {
+		j.Prompt = m.p.Prompt
+	}
 	if len(j.Drafts)+len(j.Candidates) == 0 {
 		_ = os.Remove(m.recoveryPath)
 		m.recoveryDigest = [32]byte{}

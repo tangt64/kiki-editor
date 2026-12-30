@@ -163,6 +163,10 @@ func (m *consoleUI) panelKey(key tea.KeyMsg) string {
 		}
 		return ""
 	}
+	if m.panel == "help" && key.Type == tea.KeyF5 && !key.Paste {
+		m.openLocker(m.p.savedSlot, false)
+		return ""
+	}
 	if m.panel == "help" && key.Type == tea.KeyF8 {
 		m.showHistory("")
 		return ""

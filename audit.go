@@ -184,6 +184,11 @@ func (p *project) audit(ctx context.Context, c command) (ReviewState, error) {
 	}
 	p.Audit = a
 	p.record(fmt.Sprintf("AI 검토 · 오류 %d / %d", count, len(rules)))
-	p.syncJournal("audit")
+	if p.PendingQA {
+		p.savedRules = strings.Join(rules, "\n")
+	}
+	if e := p.syncJournal("audit"); e != nil {
+		return ReviewState{}, e
+	}
 	return p.ReviewState, nil
 }

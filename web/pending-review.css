@@ -1,0 +1,70 @@
+.pendingReview {
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid #464039;
+  background: #202227;
+  border-radius: 9px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.pendingReview header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffd34e;
+}
+.pendingReview header strong {
+  flex: 1;
+}
+.pendingReview small {
+  display: block;
+  color: #bbc1cb;
+  margin-top: 5px;
+}
+.pendingReview button {
+  color: #e5e7eb;
+  font-size: 12px;
+  padding: 5px 8px;
+  border: 1px solid #41454e;
+  border-radius: 5px;
+  background: #292c33;
+  margin: 6px 5px 0 0;
+  cursor: pointer;
+}
+.pendingReview header button {
+  background: transparent;
+  margin: 0;
+  border: 0;
+  color: #bbc1cb;
+}
+.pendingReview .resumeAction {
+  color: #16181d;
+  background: #ffd34e;
+  font-weight: 650;
+}
+.pendingReview button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.pendingFacts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #393d44;
+  font-size: 12px;
+  color: #babfc8;
+}
+.pendingFacts b {
+  color: #e5e7eb;
+  text-align: right;
+}
+.pendingPrompt {
+  max-height: 5em;
+  overflow: auto;
+}
+.pendingReview [role="alert"] {
+  color: #ff999b;
+}

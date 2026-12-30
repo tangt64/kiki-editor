@@ -1,14 +1,14 @@
-# KIKI Editor · ke 1.2.0-beta.5
+# KIKI Editor · ke 1.2.0-beta.6
 
 [한국어](README.md) · English
 
 Standalone terminal editor for Linux amd64. The installer needs a Linux shell, `flock`, and `sha256sum`.
 
 ~~~sh
-sha256sum -c KIKI-Editor-ke-1.2.0-beta.5-SHA256SUMS.txt
-mkdir -p ke-1.2.0-beta.5
-tar -xzf KIKI-Editor-ke-1.2.0-beta.5-linux-amd64.tar.gz -C ke-1.2.0-beta.5
-cd ke-1.2.0-beta.5
+sha256sum -c KIKI-Editor-ke-1.2.0-beta.6-SHA256SUMS.txt
+mkdir -p ke-1.2.0-beta.6
+tar -xzf KIKI-Editor-ke-1.2.0-beta.6-linux-amd64.tar.gz -C ke-1.2.0-beta.6
+cd ke-1.2.0-beta.6
 sh install-ke.sh install ./ke
 "$HOME/.local/bin/ke" ./example.txt
 ~~~
@@ -17,7 +17,7 @@ Extract the next version into a separate directory and use `sh install-ke.sh upd
 
 Use F1 for help, F7 for AI, and F10 to exit. Use F2 to submit the prompt or review criteria. Include changes, press F12 for final review, and press F2 to approve and save. Configure your own OpenAI-compatible endpoint using `KIKI_URL`, `KIKI_MODEL`, optional `KIKI_REVIEW_MODEL`, and `KIKI_KEY` if required. F11 opens session settings. Check the files selected for transmission before submitting.
 
-### ke history shortcuts in the beta.5 release
+### ke history shortcuts in the beta.6 release
 
 Press F8 in an unmodified file. During review press F1 then F8, or Ctrl+J. F8 alone still compares changes during review.
 
@@ -26,3 +26,13 @@ Press F8 in an unmodified file. During review press F1 then F8, or Ctrl+J. F8 al
 - F4 searches project history. Enter opens the selected result. F5 refreshes. F7 toggles plain-text storage. F9 deletes a saved conversation. Confirm changes with uppercase Y or cancel with Esc.
 
 Back up your projects and settings before rollback. Older versions can discard client labels and the preferred explanation level when writing history.
+
+### Resume an unapproved review
+
+Use the same local project folder, account and settings directory. Choose **문답과 함께 보관** in Web or Desktop to save the proposal and conversation in slot 1 for seven days. The project menu offers five slots for 1, 7 or 30 days. Choose **검토 복구** and **블록 문답 열기** to continue in another window.
+
+In ke, open F1 → F5 and select a slot with the arrow keys. F2 saves, Enter resumes, F5 compares and F7 requests a fresh review during editing. Resuming clears previous decisions and verdicts. Check the model assessment and actual execution results separately. Files change only after final approval.
+
+Temporary storage is off by default. Opting in saves original code, proposals, requests, check records and conversations as plain text. Avoid storing sensitive material. Approval or discard clears the temporary copy. Enable approved history separately to retain conversations after approval.
+
+Close all windows and back up the project and the entire settings directory before rollback. Defaults are `%AppData%\kiki-editor` on Windows and `~/.config/kiki-editor` on Linux. Use your configured path if different. Approved history exports omit pending conversations. Beta.5 cannot read a beta.6 review saved with questions. Do not delete it. Set `KIKI_CONFIG_HOME` to a separate empty folder during rollback. After updating again, close the app and switch back to the original settings directory. If damaged, keep the current directory separately and restore a known-good backup. Compare any externally modified source before reviewing it again.

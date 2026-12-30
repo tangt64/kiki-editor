@@ -1,4 +1,4 @@
-# KIKI Editor Web 1.2.0-beta.5
+# KIKI Editor Web 1.2.0-beta.6
 
 [한국어](README.md) · English
 
@@ -15,10 +15,10 @@ Use `-Action Update` for an existing installation and `-Action Rollback` to rest
 ## Linux amd64
 
 ```sh
-sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.5-SHA256SUMS.txt
-mkdir -p kiki-1.2.0-beta.5
-tar -xzf KIKI-Editor-Web-1.2.0-beta.5-linux-amd64.tar.gz -C kiki-1.2.0-beta.5
-./kiki-1.2.0-beta.5/kiki -gui ./kiki-1.2.0-beta.5/example.txt
+sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.6-SHA256SUMS.txt
+mkdir -p kiki-1.2.0-beta.6
+tar -xzf KIKI-Editor-Web-1.2.0-beta.6-linux-amd64.tar.gz -C kiki-1.2.0-beta.6
+./kiki-1.2.0-beta.6/kiki -gui ./kiki-1.2.0-beta.6/example.txt
 ```
 
 Extract each update into a separate directory and switch the path you run. Return to the previous directory to roll back the executable. Keep project files and user settings outside versioned package folders.
@@ -31,7 +31,7 @@ Set `KIKI_URL` to an OpenAI-compatible Chat Completions endpoint and `KIKI_MODEL
 
 Select **AI 질문** during review to ask about a proposed block. Choose a beginner, intermediate or advanced explanation. Each question sends the selected before/after code, up to three recent exchanges and your question to the configured model. Review decisions and approval stay under your control.
 
-Enable **이 프로젝트의 AI 코드 이력 저장** to keep approved blocks, prompts and conversations in your private settings directory. History is off by default. It stores plain text for up to 100 blocks per workspace, 24 questions per block and 8 MiB total. Pending conversations last for the current review session. Use **삭제** to delete a saved thread.
+Enable **이 프로젝트의 AI 코드 이력 저장** to keep approved blocks, prompts and conversations in your private settings directory. History is off by default. It stores plain text for up to 100 blocks per workspace, 24 questions per block and 8 MiB total. Use **삭제** to delete a saved thread.
 
 Reopen the file and click the **✦ AI** marker or **AI 이력** to continue. If the file has changed, use the saved diff in the history panel. Local Git projects also show the HEAD revision at approval and recent file commits. Shared servers require the project permission `send_to_model` for model requests.
 
@@ -42,10 +42,20 @@ Reopen the file and click the **✦ AI** marker or **AI 이력** to continue. If
 
 Back up your projects and settings before rolling back. Writing history in beta.3 can discard timeline events and retention settings introduced in beta.4.
 
-### Shared local history in the beta.5 release
+### Shared local history in the beta.6 release
 
-Open the **same project folder** with the same user and settings directory in Web, Desktop and ke. Opening one file directly creates a separate workspace. Enable history to persist approved changes. Pending conversations stay in the review session.
+Open the **same project folder** with the same user and settings directory in Web, Desktop and ke. Opening one file directly creates a separate workspace. Enable history to persist approved changes.
 
 In Web and Desktop, open **AI 이력** or press Ctrl+Shift+H. Refresh to see other clients’ replies. Each new answer identifies the client and explanation level. If another window updated the conversation first, refresh and ask again. To move between operating systems, export JSON under **보관 및 백업**, enable history in the destination project and import the backup there. Keep this plain-text file outside source control. An import never modifies source files or grants approval.
 
 Back up your projects and settings before rollback. Older versions can discard client labels and the preferred explanation level when writing history.
+
+### Resume an unapproved review
+
+Use the same local project folder, account and settings directory. Choose **문답과 함께 보관** in Web or Desktop to save the proposal and conversation in slot 1 for seven days. The project menu offers five slots for 1, 7 or 30 days. Choose **검토 복구** and **블록 문답 열기** to continue in another window.
+
+In ke, open F1 → F5 and select a slot with the arrow keys. F2 saves, Enter resumes, F5 compares and F7 requests a fresh review during editing. Resuming clears previous decisions and verdicts. Check the model assessment and actual execution results separately. Files change only after final approval.
+
+Temporary storage is off by default. Opting in saves original code, proposals, requests, check records and conversations as plain text. Avoid storing sensitive material. Approval or discard clears the temporary copy. Enable approved history separately to retain conversations after approval.
+
+Close all windows and back up the project and the entire settings directory before rollback. Defaults are `%AppData%\kiki-editor` on Windows and `~/.config/kiki-editor` on Linux. Use your configured path if different. Approved history exports omit pending conversations. Beta.5 cannot read a beta.6 review saved with questions. Do not delete it. Set `KIKI_CONFIG_HOME` to a separate empty folder during rollback. After updating again, close the app and switch back to the original settings directory. If damaged, keep the current directory separately and restore a known-good backup. Compare any externally modified source before reviewing it again.

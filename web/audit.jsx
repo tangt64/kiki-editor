@@ -114,6 +114,7 @@ export function useAudit({
       clearInterval(timer);
     };
   }, [stream?.Path]);
+  useEffect(()=>{if(s?.Resumed){enable(false);env("");allow("");}},[s?.Resumed]);
   useEffect(() => {
     log("");
     message("");
@@ -213,6 +214,7 @@ export function useAudit({
   useEffect(() => {
     if (
       !candidate ||
+      (s?.Resumed && !scope) ||
       busy ||
       running ||
       scope !== key ||
@@ -235,6 +237,7 @@ export function useAudit({
     return () => clearTimeout(timeout);
   }, [
     s?.Generation,
+    s?.Resumed,
     candidate,
     busy,
     running,

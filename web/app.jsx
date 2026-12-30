@@ -22,6 +22,7 @@ import {
 import { Playground, Standalone, sendToBook } from "./playground";
 import { readDraft, writeDraft } from "./local-session";
 import { Revision } from "./revise";
+import { PendingReview } from "./pending-review";
 import { CodeHistory } from "./code-history";
 import { Coach } from "./coach";
 import { FlaskConical } from "lucide-react";
@@ -1099,6 +1100,12 @@ function App() {
               <small className="cut">{s.Model || "모델 미설정"}</small>
             </div>
             <div className="chat">
+              {!shared&&!s.Remote&&!s.ReadOnly&&!s.Beta&&s.Files?.length>0&&<PendingReview
+               {...{s,call,rules}} dirty={!!(edits.length||conflicts.length)} busy={!!busy}
+               restore={async (criteria)=>{if(criteria===null){state(await call("state"));return}setRules(criteria);await load(file)}}
+               compare={()=>show("projects")}
+               questions={()=>window.dispatchEvent(new Event("kiki-open-questions"))}
+              />}
               {audit}
               {(generating || s.Prompt) && (
                 <div className="bubble">
