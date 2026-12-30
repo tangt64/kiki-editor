@@ -861,6 +861,8 @@ function App() {
               <CodeHistory
                 key={file + ":" + s.Version}
                 {...{ file, doc, call, focus, pending }}
+                openFile={open}
+                propose={!edits.length && !conflicts.length && !final && (!pending || s.Paths?.length===1) ? run : null}
                 state={s}
                 selection={playSelection}
                 editorView={historyEditor}

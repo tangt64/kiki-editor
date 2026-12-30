@@ -22,6 +22,10 @@ type codeTurn struct {
 }
 
 type codeThread struct {
+	Events      []codeEvent
+	Imported    bool
+	CurrentLine int `json:",omitempty"`
+
 	ID, Revision, Path, Prompt, Feedback, Model   string
 	Before, After                                 string
 	Block, Line                                   int
@@ -32,11 +36,13 @@ type codeThread struct {
 }
 
 type codeArchive struct {
+	Days    int
 	Enabled bool
 	Threads []*codeThread
 }
 
 type codeHistoryView struct {
+	Candidates []*codeThread
 	codeArchive
 	Git string
 }
@@ -104,6 +110,7 @@ func (p *project) remapCodeThreads(next []proposal) {
 			t := byAnchor[anchor{d.Path, b.At + 1}]
 			if t != nil && t.Before == strings.Join(b.Old, "") && t.After == strings.Join(b.New, "") {
 				t.Block = b.ID
+				t.addEvent("후보 직접 수정 · 블록 유지", time.Now().UTC())
 				p.codeThreads[b.ID] = t
 			}
 		}
@@ -124,6 +131,11 @@ func (p *project) readCodeArchive() (string, codeArchive, error) {
 	}
 	if err != nil || len(raw) > codeHistoryLimit || json.Unmarshal(raw, &a) != nil || slices.Contains(a.Threads, nil) {
 		return "", codeArchive{}, errors.New("AI 코드 이력을 읽을 수 없습니다")
+	}
+	if a.expire(time.Now().UTC()) {
+		if err := p.writeCodeArchive(path, a); err != nil {
+			return "", codeArchive{}, err
+		}
 	}
 	return path, a, nil
 }
@@ -171,6 +183,9 @@ func (p *project) archiveCodeThreads(changes []change, outcome string) error {
 					if p.Execution != nil && p.Execution.Candidate == p.Candidate {
 						t.Verification = p.Execution.Status
 					}
+					if t.sensitive() {
+						return sensitiveHistory
+					}
 					a.Threads = append(a.Threads, t)
 				}
 				shift += len(b.New) - len(b.Old)
@@ -205,7 +220,21 @@ func (p *project) codeHistory(ctx context.Context, c command) (any, error) {
 		return nil, err
 	}
 	switch c.Choice {
+	case "search":
+		if len(p.Review) > 0 || len(c.Text) > 1024 {
+			return nil, staleThread
+		}
+		var results []*codeThread
+		for _, t := range slices.Backward(a.Threads) {
+			if p.allowed[t.Path] && t.contains(c.Text) {
+				results = append(results, t)
+			}
+		}
+		return results, nil
+	case "retention", "export", "import", "relink":
+		return p.manageHistory(c, path, a)
 	case "list", "markers":
+		view.Days = a.Days
 		view.Enabled = a.Enabled
 		if len(p.Review) > 0 {
 			for _, d := range p.Review {
@@ -231,8 +260,13 @@ func (p *project) codeHistory(ctx context.Context, c command) (any, error) {
 			hash := fmt.Sprintf("%x", sha256.Sum256([]byte(current)))
 			for _, t := range slices.Backward(a.Threads) {
 				if t.Path == c.Path {
-					t.Matches = readErr == nil && current == c.Text && t.FileHash == hash
+					if readErr == nil && current == c.Text {
+						t.CurrentLine = locateHistory(t, current, hash)
+						t.Matches = t.CurrentLine > 0
+					}
 					view.Threads = append(view.Threads, t)
+				} else if c.Choice == "list" && readErr == nil && current == c.Text && p.relinkCandidate(t, c.Path, current, hash) {
+					view.Candidates = append(view.Candidates, t)
 				}
 			}
 		}
@@ -240,7 +274,7 @@ func (p *project) codeHistory(ctx context.Context, c command) (any, error) {
 			var markers []codeMarker
 			for _, t := range view.Threads {
 				if t.Matches && t.After != "" {
-					markers = append(markers, codeMarker{t.ID, t.Line, len(t.Turns)})
+					markers = append(markers, codeMarker{t.ID, t.CurrentLine, len(t.Turns)})
 				}
 			}
 			return markers, nil
@@ -302,6 +336,9 @@ func (p *project) askCodeThread(ctx context.Context, c command) (codeThread, err
 	if err != nil {
 		return empty, err
 	}
+	if t.sensitive() {
+		return empty, sensitiveHistory
+	}
 	if len(t.Turns) >= 24 {
 		return empty, errors.New("블록당 질문은 24개까지 가능합니다")
 	}
@@ -345,6 +382,9 @@ func (p *project) askCodeThread(ctx context.Context, c command) (codeThread, err
 			return empty, staleThread
 		}
 		t = a.Threads[idx]
+	}
+	if historySensitive(answer, model) {
+		return empty, sensitiveHistory
 	}
 	t.Turns = append(t.Turns, codeTurn{c.Text, answer, c.Lang, model, time.Now().UTC()})
 	t.Revision = rand.Text()

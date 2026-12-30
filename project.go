@@ -17,6 +17,8 @@ import (
 )
 
 type command struct {
+	Days                   int
+	Backup                 *codeBackup
 	Thread, ThreadRevision string
 	Slot                   int
 	Settings               options
@@ -396,7 +398,11 @@ func (p *project) act(c command) error {
 		historyErr := p.archiveCodeThreads(changes, outcome)
 		p.end(fmt.Sprintf("%d개 파일 저장 완료", len(changes)))
 		if historyErr != nil {
-			p.Result += " · AI 코드 이력 저장 실패"
+			if errors.Is(historyErr, sensitiveHistory) {
+				p.Result += " · 민감 정보 감지로 AI 이력 저장 생략"
+			} else {
+				p.Result += " · AI 코드 이력 저장 실패"
+			}
 		}
 		if p.Step < len(p.Plan) {
 			p.Paths = paths
@@ -478,9 +484,16 @@ func (p *project) generate(ctx context.Context, c command, send func(token) erro
 		p.mu.Unlock()
 		return e
 	}
+	modelPrompt := prompt
+	modelPrompt, e = p.conversationPrompt(c, inputs, modelPrompt)
+	if e != nil {
+		p.mu.Unlock()
+		return e
+	}
+	events := p.historyEvents(c)
 	p.Busy = true
 	p.mu.Unlock()
-	list, e := generate(p.modelContext(ctx), inputs, prompt, feedback, send)
+	list, e := generate(p.modelContext(ctx), inputs, modelPrompt, feedback, send)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.Busy = false
@@ -508,6 +521,9 @@ func (p *project) generate(ctx context.Context, c command, send func(token) erro
 	p.Generation++
 	p.start(inputs, list, prompt, feedback)
 	p.beginCodeThreads()
+	for _, t := range p.codeThreads {
+		t.Events = slices.Clone(events)
+	}
 	p.refreshReview()
 	if c.Action == "rewrite" {
 		p.record("재작성")

@@ -1,4 +1,4 @@
-# KIKI Editor Web 1.2.0-beta.3
+# KIKI Editor Web 1.2.0-beta.4
 
 [한국어](README.md) · English
 
@@ -15,10 +15,10 @@ Use `-Action Update` for an existing installation and `-Action Rollback` to rest
 ## Linux amd64
 
 ```sh
-sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.3-SHA256SUMS.txt
-mkdir -p kiki-1.2.0-beta.3
-tar -xzf KIKI-Editor-Web-1.2.0-beta.3-linux-amd64.tar.gz -C kiki-1.2.0-beta.3
-./kiki-1.2.0-beta.3/kiki -gui ./kiki-1.2.0-beta.3/example.txt
+sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.4-SHA256SUMS.txt
+mkdir -p kiki-1.2.0-beta.4
+tar -xzf KIKI-Editor-Web-1.2.0-beta.4-linux-amd64.tar.gz -C kiki-1.2.0-beta.4
+./kiki-1.2.0-beta.4/kiki -gui ./kiki-1.2.0-beta.4/example.txt
 ```
 
 Extract each update into a separate directory and switch the path you run. Return to the previous directory to roll back the executable. Keep project files and user settings outside versioned package folders.
@@ -34,3 +34,10 @@ Select **AI 질문** during review to ask about a proposed block. Choose a begin
 Enable **이 프로젝트의 AI 코드 이력 저장** to keep approved blocks, prompts and conversations in your private settings directory. History is off by default. It stores plain text for up to 100 blocks per workspace, 24 questions per block and 8 MiB total. Pending conversations last for the current review session. Use **삭제** to delete a saved thread.
 
 Reopen the file and click the **✦ AI** marker or **AI 이력** to continue. If the file has changed, use the saved diff in the history panel. Local Git projects also show the HEAD revision at approval and recent file commits. Shared servers require the project permission `send_to_model` for model requests.
+
+- **현재 파일** links a saved change to an exact, unique block of lines after code moves. In a project opened as a folder, open a renamed file and confirm the suggested link if the old path has disappeared. A single-file workspace has its own history.
+- **프로젝트 검색** searches accessible filenames, prompts, questions and answers. Expand **타임라인** to see the available generation, revision, conversation and save events. Older records have fewer events.
+- Use a learning prompt or type a question, then send it. To ask for a change after a reply, type an instruction and select **대화로 수정 제안**. Confirm the file and up to three exchanges. Pending reviews also send the original request and candidate. The new proposal needs fresh review and approval. Only one target file is supported.
+- **보관 및 백업** can expire history 7, 30 or 90 days after approval. Expiration runs on access and when changing the setting. By default there is no time limit. Export only the accessible files’ history. A plain-text JSON backup can include private code. Store it outside source control. Detection of sensitive text is best effort. Enable history before importing. Restore skips duplicate and expired records and never restores approval or overwrites project files. The backup limit is 7 MiB.
+
+Back up your projects and settings before rolling back. Writing history in beta.3 can discard timeline events and retention settings introduced in beta.4.

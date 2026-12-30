@@ -230,3 +230,127 @@ dialog.codeHistory {
     justify-content: space-between;
   }
 }
+
+.historyNav,
+.historyHints,
+.historySearch,
+.historyManage > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.historyNav {
+  padding: 0 16px;
+  border-bottom: 1px solid var(--edge);
+}
+.historyNav button {
+  padding: 11px 6px;
+  color: var(--dim);
+  font-size: 13px;
+  border-bottom: 2px solid transparent;
+}
+.historyNav button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: currentColor;
+}
+.historyTimeline summary {
+  cursor: pointer;
+  color: var(--gold);
+  font-size: 13px;
+}
+.historyTimeline div {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.historyTimeline time {
+  color: var(--dim);
+  font-size: 12px;
+  flex: none;
+}
+.historyHints {
+  margin-bottom: 10px;
+}
+.historyHints button {
+  color: var(--dim);
+  font-size: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 4px 9px;
+}
+.historyHints button:hover {
+  color: var(--ink);
+}
+.historyPropose {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--gold);
+}
+.historySearch input,
+.historyManage select {
+  background: var(--field);
+  border: 1px solid var(--edge);
+  padding: 9px;
+  border-radius: 6px;
+  color: var(--ink);
+}
+.historySearch input {
+  flex: 1;
+  min-width: 10em;
+}
+.historySearch small {
+  flex-basis: 100%;
+}
+.historySource select {
+  width: 100%;
+}
+.historyManage {
+  padding: 24px;
+  overflow: auto;
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  line-height: 1.6;
+}
+.historyManage h3 {
+  font-size: 15px;
+}
+.historyManage p {
+  color: var(--dim);
+}
+.historyManage label {
+  cursor: pointer;
+  position: relative;
+}
+.historyManage label:focus-within {
+  outline: 2px solid var(--gold);
+}
+.historyManage label input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.historyManage [role="status"] {
+  color: var(--green);
+}
+.historyPrivacy[hidden] {
+  display: none;
+}
+.historyComposer,
+.historyChatTop {
+  flex: none;
+}
+@media (max-width: 720px) {
+  .historyNav {
+    padding: 0 5px;
+    gap: 2px;
+  }
+  .historyNav button {
+    font-size: 12px;
+  }
+}

@@ -34,7 +34,38 @@ function DiffLines({ text, added }) {
     ));
 }
 
+function Timeline({ thread, pending }) {
+  const rows = [
+    ...(thread.Events || []),
+    ...(thread.Turns || []).map((t) => ({
+      At: t.At,
+      Label: "질문 · " + t.Question,
+    })),
+    ...(!pending
+      ? [
+          {
+            At: thread.SavedAt,
+            Label: thread.Imported ? "백업에 기록된 저장 시점" : "승인 저장",
+          },
+        ]
+      : []),
+  ].sort((a, b) => Date.parse(a.At) - Date.parse(b.At));
+  return (
+    <details className="historyTimeline">
+      <summary>타임라인 · {rows.length}건</summary>
+      {rows.map((e, i) => (
+        <div key={i}>
+          <time>{savedTime(e.At)}</time>
+          <span>{e.Label}</span>
+        </div>
+      ))}
+    </details>
+  );
+}
+
 export function CodeHistory({
+  propose,
+  openFile,
   file,
   doc,
   state,
@@ -56,7 +87,12 @@ export function CodeHistory({
   const [question, ask] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const threads = view?.Threads || [];
+  const [mode, show] = useState("file");
+  const [query, search] = useState("");
+  const [found, results] = useState([]);
+  const [notice, inform] = useState("");
+  const project = mode === "search";
+  const threads = project ? found : view?.Threads || [];
   const thread = threads.find((t) => t.ID === selected) || threads[0];
   const turns = thread?.Turns || [];
   const linked = thread?.Matches && !dirty && !!thread.After;
@@ -130,11 +166,15 @@ export function CodeHistory({
   }
 
   function open(markerID) {
+    show("file");
+    search("");
+    results([]);
+    inform("");
     const from = selection.current?.(true)?.from || 0;
     const line = doc.text.slice(0, from).split("\n").length;
     ask("");
     setView(null);
-    box.current.showModal();
+    if (!box.current.open) box.current.showModal();
     perform("list", { Text: doc.Base }, (result) => {
       const match = markerID
         ? result.Threads?.find((t) => t.ID === markerID)
@@ -144,8 +184,9 @@ export function CodeHistory({
               : !dirty &&
                 t.Matches &&
                 t.After &&
-                line >= t.Line &&
-                line < t.Line + t.After.replace(/\n$/, "").split("\n").length,
+                line >= t.CurrentLine &&
+                line <
+                  t.CurrentLine + t.After.replace(/\n$/, "").split("\n").length,
           );
       select(match?.ID || "");
       setView(result);
@@ -164,7 +205,9 @@ export function CodeHistory({
       setView({
         ...view,
         Threads: threads.map((t) =>
-          t.ID === updated.ID ? { ...updated, Matches: t.Matches } : t,
+          t.ID === updated.ID
+            ? { ...updated, Matches: t.Matches, CurrentLine: t.CurrentLine }
+            : t,
         ),
       });
       setMarkers(
@@ -174,6 +217,103 @@ export function CodeHistory({
       );
       ask("");
     });
+  }
+
+  function refresh(message) {
+    perform("list", { Text: doc.Base }, (result) => {
+      setView(result);
+      setMarkers(
+        (result.Threads || [])
+          .filter((t) => t.Matches)
+          .map((t) => ({
+            ID: t.ID,
+            Line: t.CurrentLine,
+            Questions: t.Turns?.length || 0,
+          })),
+      );
+      inform(message);
+      results([]);
+      select("");
+      ask("");
+    });
+  }
+
+  function proposeChange() {
+    const text = question.trim();
+    if (!text || !propose || busy) return;
+    if (
+      !confirm(
+        file +
+          " 파일 전체" +
+          (pending ? "와 현재 후보" : "") +
+          ", 최근 문답 " +
+          Math.min(3, turns.length) +
+          "개와 요청을 모델에 보낼까요? 새 변경은 다시 검토해야 합니다.",
+      )
+    )
+      return;
+    close();
+    propose(pending ? "rewrite" : "ask", {
+      Choice: "conversation",
+      Path: file,
+      Paths: [file],
+      Bases: { [file]: doc.Base },
+      ID: thread.Block,
+      Thread: thread.ID,
+      ThreadRevision: thread.Revision,
+      Confirmed: true,
+      Text: text,
+    });
+  }
+
+  function find() {
+    perform("search", { Text: query.trim() }, (rows) => {
+      results(rows || []);
+      select("");
+    });
+  }
+
+  function backup() {
+    if (
+      !confirm(
+        "현재 프로젝트의 접근 가능한 코드와 문답이 평문 JSON으로 저장됩니다. 내보낼까요?",
+      )
+    )
+      return;
+    perform("export", {}, (data) => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(data)], { type: "application/json" }),
+      );
+      a.download = "kiki-history.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      inform((data.Threads?.length || 0) + "건을 내보냈습니다.");
+    });
+  }
+
+  async function restore(e) {
+    const input = e.target.files[0];
+    e.target.value = "";
+    if (!input) return;
+    try {
+      if (input.size > 7 * 1024 * 1024) throw Error();
+      const data = JSON.parse(await input.text());
+      if (!Array.isArray(data?.Threads) || !data.Threads.length) throw Error();
+      if (
+        confirm(
+          "현재 프로젝트에 " +
+            data.Threads.length +
+            "건을 가져올까요? 중복·만료 기록은 건너뜁니다. 코드와 승인 상태는 바뀌지 않습니다.",
+        )
+      ) {
+        perform("import", { Backup: data }, (n) =>
+          refresh(n + "건을 가져왔습니다."),
+        );
+      }
+    } catch {
+      setError("7 MiB 이하의 KIKI 이력 백업 JSON을 선택하세요.");
+    }
   }
 
   function remove() {
@@ -210,21 +350,167 @@ export function CodeHistory({
           <div className="historyHeading">
             <MessagesSquare size={20} />
             <strong>AI 코드 이력</strong>
-            <span className="cut grow">{file}</span>
+            <span className="cut grow">{thread?.Path || file}</span>
             {thread && (
               <small className={pending ? "pendingHistory" : "savedHistory"}>
                 {pending
                   ? "승인 대기"
-                  : thread.Outcome + " 저장 · " + savedTime(thread.SavedAt)}
+                  : (thread.Imported
+                      ? "가져온 기록"
+                      : thread.Outcome + " 저장") +
+                    " · " +
+                    savedTime(thread.SavedAt)}
               </small>
             )}
             <button aria-label="AI 코드 이력 닫기" onClick={close}>
               <X size={18} />
             </button>
           </div>
-          {view && (
+          {view && !pending && (
+            <nav className="historyNav" aria-label="이력 도구">
+              {[
+                ["file", "현재 파일"],
+                ["search", "프로젝트 검색"],
+                ["manage", "보관 및 백업"],
+              ].map(([key, title]) => (
+                <button
+                  key={key}
+                  disabled={busy}
+                  aria-pressed={mode === key}
+                  onClick={() => {
+                    show(key);
+                    select("");
+                    ask("");
+                    setError("");
+                    inform("");
+                    if (key === "search") find();
+                  }}
+                >
+                  {title}
+                </button>
+              ))}
+            </nav>
+          )}
+          {view && mode === "manage" && (
+            <div className="historyManage">
+              <h3>자동 삭제</h3>
+              <p>
+                승인 저장일을 기준으로 보관합니다. 기간을 줄이면 만료된 문답이
+                즉시 삭제됩니다.
+              </p>
+              <select
+                aria-label="보관 기간"
+                disabled={busy}
+                value={view.Days}
+                onChange={(e) => {
+                  const Days = Number(e.target.value);
+                  if (
+                    !Days ||
+                    confirm(
+                      "승인한 지 " +
+                        Days +
+                        "일이 지난 이력을 삭제할까요? 되돌릴 수 없습니다.",
+                    )
+                  )
+                    perform("retention", { Days }, () =>
+                      refresh("보관 기간을 변경했습니다."),
+                    );
+                }}
+              >
+                {[0, 7, 30, 90].map((n) => (
+                  <option key={n} value={n}>
+                    {n ? n + "일" : "기간 제한 없음"}
+                  </option>
+                ))}
+              </select>
+              <h3>문답 백업</h3>
+              <p>
+                코드와 문답이 포함된 평문 파일입니다. 공개 저장소에 넣지 마세요.
+                민감 정보 탐지는 완전하지 않습니다.
+              </p>
+              <p>
+                저장 한도 100건 · 8 MiB / 백업 한도 7 MiB · 현재 프로젝트의
+                파일만 복원합니다.
+              </p>
+              <div>
+                <button className="btn" disabled={busy} onClick={backup}>
+                  JSON 내보내기
+                </button>
+                <label className="btn">
+                  백업 가져오기
+                  <input
+                    type="file"
+                    aria-label="백업 가져오기"
+                    disabled={busy || !view.Enabled}
+                    accept=".json"
+                    onChange={restore}
+                  />
+                </label>
+              </div>
+              {!view.Enabled && (
+                <small>가져오려면 현재 파일 탭에서 이력 저장을 켜세요.</small>
+              )}
+              {notice && <p role="status">{notice}</p>}
+            </div>
+          )}
+          {view && mode !== "manage" && (
             <div className="historyGrid">
               <div className="historySource">
+                {project && (
+                  <form
+                    className="historySearch"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      find();
+                    }}
+                  >
+                    <input
+                      type="search"
+                      aria-label="이력 검색어"
+                      placeholder="파일명, 요청, 질문 또는 답변"
+                      maxLength={240}
+                      value={query}
+                      onChange={(e) => search(e.target.value)}
+                    />
+                    <button className="btn" disabled={busy}>
+                      검색
+                    </button>
+                    <small>프로젝트 이력 {found.length}건 · 최신순</small>
+                  </form>
+                )}
+                {!project &&
+                  !dirty &&
+                  view.Candidates?.map((t) => (
+                    <button
+                      className="btn"
+                      key={t.ID}
+                      disabled={busy}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            t.Path +
+                              "의 " +
+                              t.Line +
+                              "행 이력을 " +
+                              file +
+                              "에 다시 연결할까요?",
+                          )
+                        )
+                          perform(
+                            "relink",
+                            {
+                              Thread: t.ID,
+                              ThreadRevision: t.Revision,
+                              Text: doc.Base,
+                            },
+                            () => refresh("파일을 다시 연결했습니다."),
+                          );
+                      }}
+                    >
+                      {t.Path} · {t.Line}행 이력 연결
+                    </button>
+                  ))}
+                {!project && notice && <small role="status">{notice}</small>}
                 {thread && (
                   <>
                     <select
@@ -239,6 +525,7 @@ export function CodeHistory({
                     >
                       {threads.map((t) => (
                         <option value={t.ID} key={t.ID}>
+                          {project && t.Path + " · "}
                           {pending
                             ? "블록 " + (t.Block + 1)
                             : savedTime(t.SavedAt)}{" "}
@@ -246,6 +533,22 @@ export function CodeHistory({
                         </option>
                       ))}
                     </select>
+                    {project && (
+                      <button
+                        className="btn"
+                        disabled={busy}
+                        onClick={() => {
+                          if (thread.Path === file) open(thread.ID);
+                          else {
+                            close();
+                            openFile(thread.Path);
+                          }
+                        }}
+                      >
+                        {thread.Path} 열기
+                      </button>
+                    )}
+                    <Timeline thread={thread} pending={pending} />
                     <h3>최초 요청</h3>
                     <p>{thread.Prompt || "기존 후보 재작성"}</p>
                     {thread.Feedback && (
@@ -263,15 +566,16 @@ export function CodeHistory({
                       <DiffLines text={thread.After} added />
                     </div>
                     {!pending &&
+                      !project &&
                       (linked ? (
                         <button
                           className="btn"
                           onClick={() => {
                             close();
-                            jump(thread.Line);
+                            jump(thread.CurrentLine);
                           }}
                         >
-                          현재 코드 {thread.Line}행으로 이동
+                          현재 코드 {thread.CurrentLine}행으로 이동
                         </button>
                       ) : (
                         <small>
@@ -291,7 +595,7 @@ export function CodeHistory({
                     )}
                   </>
                 )}
-                {view.Git && (
+                {!project && view.Git && (
                   <details className="historyGit" open>
                     <summary>
                       <GitBranch size={14} /> 파일 Git 이력
@@ -299,7 +603,7 @@ export function CodeHistory({
                     <pre>{view.Git}</pre>
                   </details>
                 )}
-                <div className="historyPrivacy">
+                <div className="historyPrivacy" hidden={project}>
                   <label>
                     <input
                       type="checkbox"
@@ -327,7 +631,7 @@ export function CodeHistory({
                     <div className="historyChatTop">
                       <strong>코드 질문과 답변</strong>
                       <span className="grow" />
-                      {!pending && (
+                      {!pending && !project && (
                         <button
                           disabled={busy}
                           aria-label="이력 삭제"
@@ -369,56 +673,90 @@ export function CodeHistory({
                         </div>
                       ))}
                     </div>
-                    {can("send_to_model") && (pending || view.Enabled) && (
-                      <div className="historyComposer">
-                        <div className="historyLevels">
-                          {["초급", "중급", "고급"].map((value) => (
-                            <button
-                              key={value}
+                    {!project &&
+                      can("send_to_model") &&
+                      (pending || view.Enabled) && (
+                        <div className="historyComposer">
+                          <div className="historyLevels">
+                            {["초급", "중급", "고급"].map((value) => (
+                              <button
+                                key={value}
+                                disabled={busy}
+                                aria-pressed={level === value}
+                                onClick={() => setLevel(value)}
+                              >
+                                {value}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="historyHints">
+                            {["동작 순서", "입출력 예제", "관련 개념"].map(
+                              (label, i) => (
+                                <button
+                                  key={label}
+                                  disabled={busy}
+                                  onClick={() =>
+                                    ask(
+                                      [
+                                        "이 코드가 어떤 순서로 실행되는지 단계별로 설명해 줘.",
+                                        "일반 입력과 예외 입력의 예시와 예상 결과를 보여 줘.",
+                                        "관련된 핵심 개념과 다른 코드에서의 활용법을 설명해 줘.",
+                                      ][i],
+                                    )
+                                  }
+                                >
+                                  {label}
+                                </button>
+                              ),
+                            )}
+                          </div>
+                          <div className="historyInput">
+                            <textarea
+                              aria-label="코드 질문"
+                              value={question}
+                              maxLength={500}
                               disabled={busy}
-                              aria-pressed={level === value}
-                              onClick={() => setLevel(value)}
+                              onChange={(e) => ask(e.target.value)}
+                              placeholder="이 코드에 대해 질문하세요"
+                              onKeyDown={(e) => {
+                                if (
+                                  e.ctrlKey &&
+                                  e.key === "Enter" &&
+                                  !e.nativeEvent.isComposing
+                                )
+                                  send();
+                              }}
+                            />
+                            <button
+                              className="primary"
+                              disabled={busy || !question.trim()}
+                              aria-label="코드 질문 전송"
+                              onClick={send}
                             >
-                              {value}
+                              <ArrowUp size={18} />
                             </button>
-                          ))}
+                          </div>
+                          {propose &&
+                            turns.length > 0 &&
+                            (pending || linked) && (
+                              <button
+                                className="btn historyPropose"
+                                disabled={busy || !question.trim()}
+                                onClick={proposeChange}
+                              >
+                                대화로 수정 제안
+                              </button>
+                            )}
+                          <small>
+                            {busy
+                              ? "처리 중…"
+                              : (state.Model || "설정한 모델") +
+                                "에 변경 전후 코드, 최근 문답 " +
+                                Math.min(3, turns.length) +
+                                "개와 질문을 보냅니다."}
+                          </small>
                         </div>
-                        <div className="historyInput">
-                          <textarea
-                            aria-label="코드 질문"
-                            value={question}
-                            maxLength={500}
-                            disabled={busy}
-                            onChange={(e) => ask(e.target.value)}
-                            placeholder="이 코드에 대해 질문하세요"
-                            onKeyDown={(e) => {
-                              if (
-                                e.ctrlKey &&
-                                e.key === "Enter" &&
-                                !e.nativeEvent.isComposing
-                              )
-                                send();
-                            }}
-                          />
-                          <button
-                            className="primary"
-                            disabled={busy || !question.trim()}
-                            aria-label="코드 질문 전송"
-                            onClick={send}
-                          >
-                            <ArrowUp size={18} />
-                          </button>
-                        </div>
-                        <small>
-                          {busy
-                            ? "처리 중…"
-                            : (state.Model || "설정한 모델") +
-                              "에 변경 전후 코드, 최근 문답 " +
-                              Math.min(3, turns.length) +
-                              "개와 질문을 보냅니다."}
-                        </small>
-                      </div>
-                    )}
+                      )}
                     {!pending && !view.Enabled && (
                       <p>후속 질문을 저장하려면 이력 저장을 켜세요.</p>
                     )}
@@ -428,12 +766,16 @@ export function CodeHistory({
                     <strong>
                       {pending
                         ? "이 파일에 AI가 생성한 변경 블록이 없습니다."
-                        : "이 파일에 저장한 AI 코드 이력이 없습니다."}
+                        : project
+                          ? "일치하는 문답이 없습니다."
+                          : "이 파일에 저장한 AI 코드 이력이 없습니다."}
                     </strong>
                     <p>
                       {pending
                         ? "직접 수정한 블록은 새로 생성한 코드와 구분됩니다."
-                        : "기존 코드는 편집기에서 선택한 뒤 코치에게 질문할 수 있습니다."}
+                        : project
+                          ? "다른 검색어로 찾아보세요."
+                          : "기존 코드는 편집기에서 선택한 뒤 코치에게 질문할 수 있습니다."}
                     </p>
                   </div>
                 )}
