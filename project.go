@@ -39,6 +39,7 @@ type command struct {
 }
 type snapshot struct {
 	PythonCheck               bool
+	PythonSuite               bool
 	ReviewHints               map[int]reviewHint
 	PendingQA, Resumed        bool
 	StorageLimit, StorageUsed int64
@@ -376,6 +377,9 @@ func (p *project) act(c command) error {
 	case "back":
 		p.Final = false
 	case "approve":
+		if p.Execution != nil && p.Execution.Candidate == p.Candidate && p.Execution.Suite != nil && p.validateSuite(p.Execution.Suite.bases) != nil {
+			return errors.New("Python 검사 파일 변경 · 다시 검사하세요")
+		}
 		if p.savedDigest != "" {
 			j, e := p.readJournal()
 			if e != nil || j.Digest != p.savedDigest {

@@ -247,7 +247,7 @@ func (m *consoleUI) panelKey(key tea.KeyMsg) string {
 			}
 		case "tool-log":
 			rows := m.panelRows()
-			if !m.jumpDiagnostic(rows[m.pick]) {
+			if !m.jumpSuiteFailure(rows[m.pick]) && !m.jumpDiagnostic(rows[m.pick]) {
 				m.note = "이 줄에는 이동 가능한 원본 위치가 없습니다"
 			}
 		}

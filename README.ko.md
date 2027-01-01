@@ -8,7 +8,7 @@ KIKI Editor는 웹, 터미널(`ke`), 데스크톱에서 같은 Go 검토 엔진�
 
 ## 다운로드와 빠른 시작
 
-**공개 베타 v1.2.0-beta.7** 패키지와 SHA-256 목록은 [Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.7)와 [GitHub](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.7)에서 받으세요.
+**공개 베타 v1.2.0-beta.8** 패키지와 SHA-256 목록은 [Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.8)와 [GitHub](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.8)에서 받으세요.
 
 받은 압축 파일의 SHA-256을 해당 제품의 목록과 대조한 뒤 새 폴더에 압축을 푸세요. 아래 명령은 그 폴더에서 실행합니다. Windows에서는 PowerShell을 사용하세요.
 
@@ -22,7 +22,7 @@ KIKI Editor는 웹, 터미널(`ke`), 데스크톱에서 같은 Go 검토 엔진�
 
 웹은 기본적으로 로컬 루프백에서만 접속할 수 있습니다. 터미널에 표시된 세션 주소 전체를 브라우저에서 여세요. 주소에 접근 키가 포함되므로 공유하지 마세요. 프로젝트를 열려면 예제 파일 경로를 폴더 경로로 바꾸세요.
 
-[웹](COMMUNITY.md) · [터미널](KE.md) · [Windows 데스크톱](DESKTOP.md) · [Linux 데스크톱](DESKTOP-LINUX.md) · [릴리스 노트](releases/v1.2.0-beta.7.md)
+[웹](COMMUNITY.md) · [터미널](KE.md) · [Windows 데스크톱](DESKTOP.md) · [Linux 데스크톱](DESKTOP-LINUX.md) · [릴리스 노트](releases/v1.2.0-beta.8.md)
 
 ## 첫 변경 검토하기
 
@@ -77,6 +77,8 @@ KIKI Editor는 웹, 터미널(`ke`), 데스크톱에서 같은 Go 검토 엔진�
 
 ### 이전 버전으로 돌아가기 전
 
+beta.7로 롤백하기 전 프로젝트와 설정을 백업하고 재업데이트 후 Python 프로젝트 테스트를 다시 실행하세요.
+
 승인 이력 JSON에는 승인 대기 중인 문답이 포함되지 않습니다. 모든 창을 닫고 프로젝트와 설정 폴더 전체를 백업하세요. 기본 경로는 Windows의 `%AppData%\kiki-editor`와 Linux의 `~/.config/kiki-editor`입니다. 별도 경로를 설정했다면 해당 폴더를 사용하세요.
 
 beta.6은 beta.7에서 저장한 힌트를 복구할 수 없습니다. beta.5는 beta.6에서 문답과 함께 보관한 검토를 읽을 수 없습니다. 이전 버전으로 이력을 쓰면 일부 정보가 사라질 수 있습니다. 롤백 기간에는 `KIKI_CONFIG_HOME`을 별도의 빈 폴더로 지정하세요. 업데이트한 뒤 앱을 닫고 원래 설정 폴더로 돌아오세요. 손상된 폴더는 따로 보존하고 정상 백업을 복원하세요.
@@ -124,6 +126,14 @@ bash podman.sh check
 **직접 고치기**로 수정하면 새 후보가 됩니다. 이전 판정은 초기화되고 같은 위치에 남은 힌트에는 수정 전 표시가 붙습니다. **문답과 함께 보관**을 선택해야 힌트 단계까지 같은 작업공간에서 복구됩니다. 복구 후에는 검사와 AI 검토를 다시 요청하세요. 환경 오류나 시간 초과가 발생하면 같은 후보를 재검사할 수 있습니다. 마지막에 포함할 블록과 최종 결과를 확인하고 승인해야 파일에 저장됩니다.
 
 터미널에서 검토 중 **F1 → F4**로 열고 **F2**로 힌트, **F3**으로 직접 수정, 편집 중 **F2**로 새 후보 검토, **F6**으로 격리 검사를 실행합니다. 격리 검사에는 신뢰하는 프로젝트에서 실행한 `-tools`와 지원 환경이 필요합니다. 검토 화면의 **F7**은 요구사항 재검토입니다.
+
+## Python 프로젝트 테스트
+
+신뢰하는 프로젝트 폴더를 `-tools`와 함께 엽니다. 웹·데스크톱에서는 검토 에이전트의 **Python 프로젝트 테스트**에서 변경 파일, 가져오는 모듈과 `test_*.py`를 확인하고 **Python unittest 실행**을 누르세요. `ke`에서는 검토 중 F1 → F4 → F6을 누르고 경로를 한 줄에 하나씩 적은 뒤 F2로 실행합니다.
+
+실패 위치를 선택하면 해당 줄의 코드를 확인할 수 있습니다. 요구사항 끝에 `[test_value.Cases.test_value]`처럼 결과에 나온 이름을 적으면 AI 판정과 실제 테스트 결과가 함께 표시됩니다. 후보를 수정하거나 보관본을 복구했으면 다시 실행한 뒤 검토하고 승인하세요.
+
+파일은 최대 16개, 합계 128 KiB이며 테스트는 최대 64건입니다. Linux의 rootless Podman과 별도 Python 작업자가 필요합니다. Windows에서는 WSL에서 작업자를 실행할 수 있습니다. [Python 작업자 설치](tools/python/README.md)의 설치 안내를 참고하세요.
 
 ## 검토 근거
 

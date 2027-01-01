@@ -195,6 +195,19 @@ func (m *consoleUI) panelRows() []string {
 			rows[0] = "AI 의견 · 요구사항별 판정"
 			for i, f := range m.p.Audit.Checks {
 				rows = append(rows, fmt.Sprintf("%d. %s · %s", i+1, f.Status, f.Evidence))
+				if run := m.p.Execution; run != nil && run.Suite != nil && run.Candidate == m.p.Candidate && i < len(m.p.Audit.Requirements) {
+					rule := strings.TrimSpace(m.p.Audit.Requirements[i])
+					start := strings.LastIndexByte(rule, '[')
+					if start >= 0 && strings.HasSuffix(rule, "]") {
+						name := rule[start+1 : len(rule)-1]
+						if got := run.Tests[name]; got != "" {
+							rows = append(rows, "   실행 · "+got+" · "+name)
+							if (f.Status == "pass" && got == "fail") || (f.Status == "fail" && got == "pass") {
+								rows = append(rows, "   AI 판단과 실행 결과 불일치")
+							}
+						}
+					}
+				}
 			}
 		}
 		if m.p.Execution != nil && m.p.Execution.Candidate == m.p.Candidate {

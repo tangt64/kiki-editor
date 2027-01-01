@@ -86,6 +86,10 @@ func (m *consoleUI) coachKey(key tea.KeyMsg) tea.Cmd {
 		m.note = "F2 새 후보 검토 · 원본 미저장"
 		return cmd
 	case tea.KeyF6:
+		if p.PythonSuite && strings.HasSuffix(d.Path, ".py") {
+			m.panel = ""
+			return m.edit("pythonSuite", m.suitePaths())
+		}
 		if !p.Tools.Enabled {
 			m.note = "격리 검사는 -tools가 필요합니다"
 			return nil

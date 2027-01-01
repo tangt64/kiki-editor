@@ -6,8 +6,8 @@ export function ReviewHints({s, block, call, busy, setBusy, state, revise}) {
   if (!block || block.Decision === "exclude" || s.Final) return null;
   const hint = s.ReviewHints?.[block.ID];
   const level = hint?.Level || 0;
-  const test = hint?.Test || Object.keys(s.Execution?.Tests || {})
-    .filter(k => s.Execution.Tests[k] === "fail").sort()[0] || "";
+  const test = hint?.Test || (s.Execution?.Suite ? s.Execution.Suite.HintTest : Object.keys(s.Execution?.Tests || {})
+    .filter(k => s.Execution.Tests[k] === "fail").sort()[0]) || "";
   async function ask() {
     if (busy || s.Busy) return;
     if (!level && !confirm(block.path + " · " + (block.At + 1) + "행\n선택 블록의 변경 전후 코드와 언어" +

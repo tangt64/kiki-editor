@@ -23,6 +23,7 @@ func serve(path string, tests, enabled bool) {
 	defer p.root.Close()
 	defer p.closeLinks()
 	p.Tools = findTools(enabled && !p.ReadOnly)
+	p.PythonSuite = p.suiteEnabled()
 	serveWeb(p)
 }
 func serveWeb(p *project) {
@@ -242,6 +243,14 @@ func webHandler(p *project, host, key string, recovery *localResume) http.Handle
 			return
 		case "pythonSuggest":
 			out, err := p.suggestPython(c)
+			if err != nil {
+				fail(err)
+				return
+			}
+			enc.Encode(out)
+			return
+		case "pythonSuite":
+			out, err := p.runPythonSuite(r.Context(), c)
 			if err != nil {
 				fail(err)
 				return

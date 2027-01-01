@@ -39,7 +39,7 @@ func main() {
 	}
 	prefix := "dist/KIKI-Editor-Web-" + version + "-"
 	win, linux := prefix+"windows-amd64.zip", prefix+"linux-amd64.tar.gz"
-	docs := []string{"COMMUNITY.md", "COMMUNITY.en.md", "example.txt", "web/portal-launcher.mjs"}
+	docs := []string{"COMMUNITY.md", "COMMUNITY.en.md", "example.txt", "web/portal-launcher.mjs", "tools/python/worker.py", "tools/python/README.md"}
 	packageName := func(path string) string {
 		switch path {
 		case "COMMUNITY.md":
@@ -108,6 +108,8 @@ func packageKE(version string) {
 			{"README.md", 0644, read("KE.md")},
 			{"README.en.md", 0644, read("KE.en.md")},
 			{"example.txt", 0644, read("example.txt")},
+			{"tools/python/worker.py", 0644, read("tools/python/worker.py")},
+			{"tools/python/README.md", 0644, read("tools/python/README.md")},
 		}
 		for _, file := range files {
 			must(t.WriteHeader(&tar.Header{Name: file.name, Mode: file.mode, Size: int64(len(file.data))}))

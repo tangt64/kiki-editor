@@ -68,6 +68,7 @@ func runTUI(path string, enabled bool) error {
 	}
 	defer p.root.Close()
 	p.Tools = findTools(enabled && !p.ReadOnly)
+	p.PythonSuite = p.suiteEnabled()
 	m := newTerminal(p)
 	m.enableRecovery()
 	if m.recoveryLock != nil {
@@ -142,6 +143,14 @@ func (m *consoleUI) startWithThread(action string, conversation bool) tea.Cmd {
 		c.Slot = p.ReviewHints[c.ID].Level
 		c.Text = p.failingTest()
 	}
+	if action == "pythonSuite" {
+		c.Paths = nil
+		for _, path := range strings.Split(c.Text, "\n") {
+			if path = strings.TrimSpace(path); path != "" {
+				c.Paths = append(c.Paths, path)
+			}
+		}
+	}
 	if action == "verify" {
 		c.Environment = m.input.Value()
 		c.Path = p.Review[m.reviewFile].Path
@@ -179,12 +188,18 @@ func (m *consoleUI) startWithThread(action string, conversation bool) tea.Cmd {
 		case "hint":
 			_, e = p.coach(ctx, c)
 		case "model-check":
-			_, e = modelRequest(ctx, "", "Reply with OK.", nil, "Connection check. Reply only OK.", p.Model, nil)
+			_, e = modelRequest(p.modelContext(ctx), "", "Reply with OK.", nil, "Connection check. Reply only OK.", p.Model, nil)
 			if e == nil {
 				note = "모델 연결 확인 완료"
 			}
 		case "audit":
 			_, e = p.audit(ctx, c)
+		case "pythonSuite":
+			var result snapshot
+			result, e = p.runPythonSuite(ctx, c)
+			if e == nil {
+				note = pythonSuiteLog(result.Execution)
+			}
 		case "verify", "build", "run", "checktest":
 			var res buildResult
 			res, e = p.build(ctx, c, emit)
@@ -282,7 +297,7 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.offset = 0
-		if m.lastAction == "verify" || m.lastAction == "build" || m.lastAction == "run" || m.lastAction == "checktest" {
+		if m.lastAction == "pythonSuite" || m.lastAction == "verify" || m.lastAction == "build" || m.lastAction == "run" || m.lastAction == "checktest" {
 			m.toolLog = v.message
 			if v.err != nil {
 				m.toolLog += "\n" + v.err.Error()
@@ -301,7 +316,7 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		} else {
-			if m.lastAction != "audit" && m.lastAction != "verify" {
+			if m.lastAction != "audit" && m.lastAction != "verify" && m.lastAction != "pythonSuite" {
 				m.block = 0
 				m.reviewFile = 0
 			}
@@ -610,6 +625,9 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			return m, m.edit("rewrite", prompt)
 		}
+		if p.PythonSuite && strings.HasSuffix(p.Review[m.reviewFile].Path, ".py") {
+			return m, m.edit("pythonSuite", m.suitePaths())
+		}
 		return m, m.edit("verify", "")
 	case "y", "n":
 		if pending && !p.Final {
@@ -690,12 +708,12 @@ func (m *consoleUI) View() string {
 			body = m.base
 		}
 		help = "F2 중지  F3 원본  F4 응답"
-		note = fmt.Sprintf("%s · %d초 · 원본 유지", map[string]string{"history-question": "AI 문답", "hint": "블록 힌트", "ask": "코드 생성", "rewrite": "재작성", "audit": "AI 검토", "verify": "격리 검사"}[m.lastAction], int(m.elapsed.Seconds()))
+		note = fmt.Sprintf("%s · %d초 · 원본 유지", map[string]string{"history-question": "AI 문답", "hint": "블록 힌트", "ask": "코드 생성", "rewrite": "재작성", "audit": "AI 검토", "verify": "격리 검사", "pythonSuite": "Python unittest"}[m.lastAction], int(m.elapsed.Seconds()))
 		if m.stopping {
 			note = "중지 요청 중 · 원본 유지"
 		}
 	} else if m.inputMode() {
-		label := map[string]string{"revise": "후보 직접 수정 · F2 새 후보 검토", "ask": "모델 전송", "edit": "직접 편집", "rewrite": "수정 요청", "audit": "원본·후보와 요구사항 전송", "verify": "격리 환경 입력 (wsl / docker / podman / bwrap / ssh) · 프로젝트 전송", "build": "로컬 빌드 승인", "run": "로컬 실행 승인"}[m.mode]
+		label := map[string]string{"revise": "후보 직접 수정 · F2 새 후보 검토", "ask": "모델 전송", "edit": "직접 편집", "rewrite": "수정 요청", "audit": "원본·후보와 요구사항 전송", "pythonSuite": "Python unittest · test_*.py와 모듈 경로를 한 줄씩 · F2 격리 실행", "verify": "격리 환경 입력 (wsl / docker / podman / bwrap / ssh) · 프로젝트 전송", "build": "로컬 빌드 승인", "run": "로컬 실행 승인"}[m.mode]
 		if m.mode == "shell" {
 			label = "사용할 셸 이름 · bash / sh / cmd / powershell / pwsh"
 		}

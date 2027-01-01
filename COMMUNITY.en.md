@@ -1,4 +1,4 @@
-# KIKI Editor Web 1.2.0-beta.7
+# KIKI Editor Web 1.2.0-beta.8
 
 [한국어](README.md) · English
 
@@ -15,10 +15,10 @@ Use `-Action Update` for an existing installation and `-Action Rollback` to rest
 ## Linux amd64
 
 ```sh
-sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.7-SHA256SUMS.txt
-mkdir -p kiki-1.2.0-beta.7
-tar -xzf KIKI-Editor-Web-1.2.0-beta.7-linux-amd64.tar.gz -C kiki-1.2.0-beta.7
-./kiki-1.2.0-beta.7/kiki -gui ./kiki-1.2.0-beta.7/example.txt
+sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.8-SHA256SUMS.txt
+mkdir -p kiki-1.2.0-beta.8
+tar -xzf KIKI-Editor-Web-1.2.0-beta.8-linux-amd64.tar.gz -C kiki-1.2.0-beta.8
+./kiki-1.2.0-beta.8/kiki -gui ./kiki-1.2.0-beta.8/example.txt
 ```
 
 Extract each update into a separate directory and switch the path you run. Return to the previous directory to roll back the executable. Keep project files and user settings outside versioned package folders.
@@ -67,3 +67,11 @@ Close all windows and back up the project and the entire settings directory befo
 - Choose **문답과 함께 보관** (Save with Q&A) to resume hints and conversations in the same local project across Web, Desktop and `ke`. The editor stores the review as plain text in your settings directory. Recheck results and block selections after restoring. Files remain unchanged until you approve.
 
 Beta.6 cannot restore beta.7 hints. Use a separate empty settings directory during rollback.
+
+## Python project tests
+
+Open a trusted project folder with `-tools`. In Web or Desktop, choose the imported modules and `test_*.py` files under **Python 프로젝트 테스트** (Python project tests), then select **Python unittest 실행** (Run Python unittest). In `ke`, press F1 → F4 → F6 during review, enter one relative path per line and press F2.
+
+Open a failure location to inspect the relevant source line. Append a test ID such as `[test_value.Cases.test_value]` to a requirement to compare its model verdict with the test result. Rerun the suite and review again after editing or restoring a proposal.
+
+The editor accepts up to 16 files totaling 128 KiB and 64 tests. A separate Python worker and rootless Podman on Linux are required. On Windows, run the worker in WSL. See `tools/python/README.md` for setup.

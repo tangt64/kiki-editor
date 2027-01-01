@@ -21,10 +21,12 @@ type pythonCall struct {
 	Args     []json.RawMessage
 }
 type pythonJob struct {
+	Files map[string]string `json:",omitempty"`
 	Code  string
 	Calls []pythonCall
 }
 type pythonReply struct {
+	Tests  []pythonSuiteTest
 	Error  string
 	Values []json.RawMessage
 }

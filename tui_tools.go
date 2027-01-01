@@ -163,3 +163,64 @@ func (m *consoleUI) gitApply() error {
 	_, e := m.p.repository(ctx, command{Choice: m.gitCommand, Path: m.gitPath, Text: m.input.Value(), Version: m.p.Version, Lang: m.gitView.Revision, Confirmed: true})
 	return e
 }
+
+func (m *consoleUI) suitePaths() string {
+	for _, proof := range []*executionProof{m.p.Execution, m.p.LastExecution} {
+		if proof != nil && proof.Suite != nil {
+			return strings.Join(proof.Suite.Files, "\n") + "\n"
+		}
+	}
+	var paths []string
+	for _, draft := range m.p.Review {
+		if strings.HasSuffix(draft.Path, ".py") {
+			paths = append(paths, draft.Path)
+		}
+	}
+	return strings.Join(paths, "\n") + "\n"
+}
+
+func pythonSuiteLog(result *executionProof) string {
+	rows := []string{result.Status}
+	for _, test := range result.Suite.Tests {
+		row := test.Status + " · " + test.Name
+		if test.Status == "fail" && test.Path != "" {
+			row = fmt.Sprintf("%s:%d · %s", test.Path, test.Line, row)
+		}
+		rows = append(rows, row)
+	}
+	return strings.Join(rows, "\n")
+}
+
+func (m *consoleUI) jumpSuiteFailure(row string) bool {
+	p := m.p
+	proof := p.Execution
+	if proof == nil || proof.Candidate != p.Candidate || proof.Suite == nil || p.validateSuite(proof.Suite.bases) != nil {
+		return false
+	}
+	for _, test := range proof.Suite.Tests {
+		if test.Status != "fail" || test.Path == "" || !strings.HasPrefix(row, fmt.Sprintf("%s:%d · ", test.Path, test.Line)) {
+			continue
+		}
+		source, ok := p.candidates()[test.Path]
+		if !ok {
+			var err error
+			source, err = p.read(test.Path)
+			if err != nil {
+				return false
+			}
+		}
+		lines := strings.Split(source, "\n")
+		rows := []string{fmt.Sprintf("실패 위치 · %s:%d", test.Path, test.Line), test.Name, ""}
+		for i := max(1, test.Line-3); i <= min(len(lines), test.Line+3); i++ {
+			mark := " "
+			if i == test.Line {
+				mark = "▶"
+			}
+			rows = append(rows, fmt.Sprintf("%s %d  %s", mark, i, lines[i-1]))
+		}
+		m.toolLog = strings.Join(rows, "\n")
+		m.pick = 0
+		return true
+	}
+	return false
+}

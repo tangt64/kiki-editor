@@ -1,4 +1,4 @@
-# KIKI Editor 데스크톱 베타 1.2.0-beta.7
+# KIKI Editor 데스크톱 베타 1.2.0-beta.8
 
 한국어 · [English](README.en.md)
 
@@ -6,9 +6,9 @@ Ubuntu 24.04 x64에서 GTK 3와 WebKitGTK 4.1을 사용합니다. 기존 X11 또
 
 ~~~sh
 sudo apt install libgtk-3-0t64 libwebkit2gtk-4.1-0
-sha256sum -c --ignore-missing KIKI-Editor-Desktop-1.2.0-beta.7-SHA256SUMS.txt
+sha256sum -c --ignore-missing KIKI-Editor-Desktop-1.2.0-beta.8-SHA256SUMS.txt
 mkdir -p kiki-desktop-beta
-tar -xzf KIKI-Editor-Desktop-1.2.0-beta.7-linux-amd64.tar.gz -C kiki-desktop-beta
+tar -xzf KIKI-Editor-Desktop-1.2.0-beta.8-linux-amd64.tar.gz -C kiki-desktop-beta
 cd kiki-desktop-beta
 ./install-desktop-linux.sh install
 "$HOME/.local/bin/kiki-desktop" -desktop "$PWD/example.txt"
@@ -16,7 +16,7 @@ cd kiki-desktop-beta
 
 새 패키지에서 `./install-desktop-linux.sh update`를 실행합니다. 직전 버전 복원은 `./install-desktop-linux.sh rollback`을 사용합니다. 같은 설치 경로에서 **KIKI Editor (Beta)** 실행 항목도 사용할 수 있습니다.
 
-### 로컬 AI 코드 이력 공유 (v1.2.0-beta.7 공개 베타)
+### 로컬 AI 코드 이력 공유 (v1.2.0-beta.8 공개 베타)
 
 같은 사용자와 설정 폴더에서 **같은 프로젝트 폴더**를 열면 WEB·데스크톱·ke가 승인된 변경과 문답을 공유한다. 파일 하나만 직접 연 경우는 별도 작업공간이다. 이력 저장은 기본적으로 꺼져 있고, 켜면 코드와 문답이 설정 폴더에 평문으로 저장된다.
 
@@ -41,3 +41,11 @@ ke에서는 F1 → F5로 보관함을 열고 좌우로 이동하세요. F2는 �
 - **문답과 함께 보관**으로 저장하면 같은 로컬 프로젝트의 웹·데스크톱·`ke`에서 힌트와 문답을 이어갈 수 있습니다. 보관본은 설정 폴더에 평문으로 저장됩니다. 복구 후 검사 결과와 블록 선택을 다시 확인하세요. 최종 승인 전에는 원본이 바뀌지 않습니다.
 
 beta.6은 beta.7의 힌트를 복구할 수 없습니다. 롤백 중에는 별도의 빈 설정 폴더를 사용하세요.
+
+## Python 프로젝트 테스트
+
+신뢰하는 프로젝트 폴더를 `-tools`와 함께 엽니다. 웹·데스크톱에서는 검토 에이전트의 **Python 프로젝트 테스트**에서 변경 파일, 가져오는 모듈과 `test_*.py`를 확인하고 **Python unittest 실행**을 누르세요. `ke`에서는 검토 중 F1 → F4 → F6을 누르고 경로를 한 줄에 하나씩 적은 뒤 F2로 실행합니다.
+
+실패 위치를 선택하면 해당 줄의 코드를 확인할 수 있습니다. 요구사항 끝에 `[test_value.Cases.test_value]`처럼 결과에 나온 이름을 적으면 AI 판정과 실제 테스트 결과가 함께 표시됩니다. 후보를 수정하거나 보관본을 복구했으면 다시 실행한 뒤 검토하고 승인하세요.
+
+파일은 최대 16개, 합계 128 KiB이며 테스트는 최대 64건입니다. Linux의 rootless Podman과 별도 Python 작업자가 필요합니다. Windows에서는 WSL에서 작업자를 실행할 수 있습니다. `tools/python/README.md`의 설치 안내를 참고하세요.

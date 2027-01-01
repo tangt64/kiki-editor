@@ -138,3 +138,18 @@
 .audit .caseDraft pre {white-space:pre-wrap;overflow-wrap:anywhere}
 .audit .boundaryAlert {border-left:2px solid #ff999b;padding:3px 8px;color:#ff999b}
 .audit .checkBoard .checkRow span {white-space:normal}
+
+.suiteFile {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  overflow-wrap: anywhere;
+}
+.suiteResults, .suiteResult {
+  display: grid;
+  gap: .3rem;
+  overflow-wrap: anywhere;
+}
+.suiteResult button {
+  justify-self: start;
+}

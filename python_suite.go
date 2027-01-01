@@ -1,0 +1,183 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+)
+
+type pythonSuiteTest struct {
+	Name, Status, Path string
+	Line               int
+}
+
+type pythonSuiteResult struct {
+	Files     []string
+	Tests     []pythonSuiteTest
+	ElapsedMS int64
+	HintTest  string
+	bases     []change
+}
+
+var suitePath = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*/)*[A-Za-z_][A-Za-z0-9_]*\.py$`)
+var suiteName = regexp.MustCompile(`^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+){1,15}$`)
+
+func (p *project) suiteEnabled() bool {
+	return p.Tools.Enabled && p.root != nil && p.single == "" && p.Remote == "" && p.access == nil && !p.ReadOnly && !*tunnel && filepath.IsAbs(os.Getenv("KIKI_PYTHON_QUEUE"))
+}
+
+func (p *project) validateSuite(bases []change) error {
+	for _, input := range bases {
+		current, err := p.read(input.Path)
+		if err != nil || current != input.Base {
+			return errors.New("Python 검사 범위의 파일이 변경되었습니다")
+		}
+	}
+	return nil
+}
+
+func (p *project) planPythonSuite(paths []string) (pythonJob, []change, error) {
+	job := pythonJob{Files: make(map[string]string)}
+	if len(paths) == 0 || len(paths) > 16 {
+		return job, nil, errors.New("Python 파일을 1~16개 선택하세요")
+	}
+	var bases []change
+	size, testFiles := 0, 0
+	for _, path := range paths {
+		if _, dup := job.Files[path]; dup || len(path) > 200 || !suitePath.MatchString(path) {
+			return job, nil, errors.New("중복 없이 Python 모듈 경로를 선택하세요")
+		}
+		base, err := p.read(path)
+		if err != nil {
+			return job, nil, err
+		}
+		bases = append(bases, change{Path: path, Base: base})
+		job.Files[path] = base
+		if strings.HasPrefix(filepath.Base(path), "test_") {
+			testFiles++
+		}
+	}
+	if testFiles == 0 {
+		return job, nil, errors.New("test_*.py 파일을 한 개 이상 선택하세요")
+	}
+	for _, draft := range p.Review {
+		if _, included := job.Files[draft.Path]; !included {
+			if strings.HasSuffix(strings.ToLower(draft.Path), ".py") {
+				return job, nil, errors.New("검토 중인 Python 파일을 모두 선택하세요")
+			}
+			continue
+		}
+		candidate, err := draft.selected()
+		if err != nil {
+			return job, nil, err
+		}
+		job.Files[draft.Path] = candidate
+	}
+	for _, content := range job.Files {
+		size += len(content)
+		if size > 128<<10 {
+			return job, nil, errors.New("Python 검사 파일 합계는 128 KiB까지입니다")
+		}
+	}
+	return job, bases, nil
+}
+
+func (p *project) runPythonSuite(ctx context.Context, c command) (snapshot, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.suiteEnabled() || !c.Confirmed || p.Busy || p.terminals > 0 || len(p.Review) == 0 ||
+		p.Candidate == "" || p.Candidate != c.Choice || p.Version != c.Version {
+		return snapshot{}, errors.New("검사 동의, 로컬 도구 설정과 현재 후보를 확인하세요")
+	}
+	if err := p.validate(p.inputs); err != nil {
+		return snapshot{}, err
+	}
+	journal, err := p.activeJournal()
+	if err != nil {
+		return snapshot{}, err
+	}
+	if journal != nil {
+		journal.Close()
+	}
+	job, bases, err := p.planPythonSuite(c.Paths)
+	if err != nil {
+		return snapshot{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	defer cancel()
+	p.Busy, p.cancel = true, cancel
+	p.mu.Unlock()
+	started := time.Now()
+	reply, err := pythonDispatch(ctx, os.Getenv("KIKI_PYTHON_QUEUE"), job)
+	p.mu.Lock()
+	p.Busy, p.cancel = false, nil
+	if c.Version != p.Version || c.Choice != p.Candidate || p.validate(p.inputs) != nil || p.validateSuite(bases) != nil {
+		return snapshot{}, errors.New("검사 중 파일 또는 후보 변경 · 다시 검사하세요")
+	}
+	proof := &executionProof{Candidate: c.Choice, Environment: "Python unittest · Podman", CheckedAt: time.Now().UTC(),
+		Tests: map[string]string{}, Suite: &pythonSuiteResult{Files: c.Paths, ElapsedMS: time.Since(started).Milliseconds(), bases: bases}}
+	failed := true
+	switch {
+	case errors.Is(ctx.Err(), context.Canceled):
+		proof.Kind, proof.Status = "cancelled", "검사 중지 · 결과 미확인"
+	case errors.Is(ctx.Err(), context.DeadlineExceeded) || reply.Error == "timeout":
+		proof.Kind, proof.Status = "timeout", "Python unittest 시간 초과"
+	case err != nil || reply.Error == "environment":
+		proof.Kind, proof.Status = "environment", "Python 격리 환경 오류 · 결과 미확인"
+	case reply.Error != "" || !proof.recordPythonTests(job.Files, reply.Tests):
+		proof.Kind, proof.Status = "build", "Python unittest 결과 없음 · 선택한 파일과 가져오기 구문을 확인하세요"
+	default:
+		failed = proof.Kind != "completed"
+	}
+	if err := p.applyVerification(proof, failed); err != nil {
+		return snapshot{}, err
+	}
+	return p.snapshot, nil
+}
+
+func (x *executionProof) recordPythonTests(files map[string]string, tests []pythonSuiteTest) bool {
+	if len(tests) == 0 || len(tests) > 64 {
+		return false
+	}
+	seen := make(map[string]string)
+	passed, failed, skipped := 0, 0, 0
+	for i, test := range tests {
+		if len(test.Name) > 256 || !suiteName.MatchString(test.Name) || seen[test.Name] != "" {
+			return false
+		}
+		switch test.Status {
+		case "pass":
+			passed++
+		case "fail":
+			failed++
+		case "skip":
+			skipped++
+		default:
+			return false
+		}
+		seen[test.Name] = test.Status
+		content, exists := files[test.Path]
+		if !exists || test.Line < 1 || test.Line > strings.Count(content, "\n")+1 {
+			tests[i].Path, tests[i].Line = "", 0
+		}
+	}
+	x.Tests, x.Suite.Tests = seen, tests
+	for _, test := range tests {
+		if test.Status == "fail" && !historySensitive(test.Name) && (x.Suite.HintTest == "" || test.Name < x.Suite.HintTest) {
+			x.Suite.HintTest = test.Name
+		}
+	}
+	x.Status = fmt.Sprintf("Python unittest · 통과 %d · 실패 %d · 건너뜀 %d", passed, failed, skipped)
+	x.Kind = "completed"
+	if failed > 0 {
+		x.Kind = "test"
+	} else if passed == 0 {
+		x.Kind = "build"
+	}
+	return true
+}

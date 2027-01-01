@@ -4,7 +4,7 @@ import React from "react";
 const verdict = { pass: "충족", fail: "미충족", unknown: "미확인" };
 const tests = { pass: "통과", fail: "실패", skip: "건너뜀" };
 function linked(rule, run) {
-  const name = rule.match(/\[((?:[\w./-]+::)?Test[\w/.-]+)\]/u)?.[1];
+  const name = rule.match(/\[([\w./-]+(?:::[\w./-]+)?)\]\s*$/u)?.[1];
   return name ? { name, status: run?.Tests?.[name] } : {};
 }
 export function Evidence({ s, text, ide, cases, python }) {
@@ -51,7 +51,7 @@ export function Evidence({ s, text, ide, cases, python }) {
       <br />
       {!python && <small>
         요구사항 끝에 [TestName]을 적으면 격리된 Go 테스트 결과를 연결합니다.
-        이름이 겹치면 [패키지경로::TestName]을 사용하세요.
+        이름이 겹치면 [패키지경로::TestName]을 사용하세요. Python unittest는 결과에 표시된 전체 이름을 대괄호에 넣으세요.
       </small>}
       {audit && !exact && (
         <p className="yellow">요구사항 변경 · 다시 검토하세요</p>

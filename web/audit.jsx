@@ -1,5 +1,5 @@
 import { ReviewTimer } from "./review-timer";
-import { PythonCheck, ReviewStats } from "./python-check";
+import { PythonCheck, PythonSuite, ReviewStats } from "./python-check";
 import { Attempts } from "./revise";
 import { Evidence } from "./evidence";
 import React, { useState, useEffect, useRef } from "react";
@@ -84,8 +84,9 @@ export function useAudit({
    const [cases, setCases] = useState("");
    const python = s?.PythonCheck && s?.Review?.length === 1 && /\.py$/i.test(s.Review[0].Path);
    useEffect(()=>{ if (!candidate) setCases(""); },[candidate]);
-   async function runPython() {
-     if (running || busy || !python) return;
+   const suite = s?.PythonSuite && s?.Review?.some(item => item.Path.endsWith(".py"));
+   async function runPython(paths) {
+     if (running || busy || (paths ? !suite : !python)) return;
      const ctl = new AbortController();
      controller.current = ctl;
      work(true);
@@ -93,7 +94,7 @@ export function useAudit({
      setPhase("Python 격리 테스트");
      message("");
      try {
-       const next=await call("pythonCheck",{Version:s.Version,Choice:candidate,Path:s.Review[0].Path,
+       const next=await call(paths ? "pythonSuite" : "pythonCheck",{Version:s.Version,Choice:candidate,Path:s.Review[0].Path,Paths:paths,
          Text:text,PythonCases:cases,Confirmed:true},ctl.signal);
        state(old=>old.Candidate===candidate && old.Version===next.Version ? next : old);
        message(next.Verification);
@@ -434,7 +435,8 @@ export function useAudit({
               }}>같은 후보 재검사</button>
             )}
           <Attempts s={s} ide={ide} busy={busy} />
-          {python && <PythonCheck key={candidate} call={call} text={text} s={s} value={cases} setValue={setCases} disabled={running || !!busy} run={runPython}/>}
+          {suite && <PythonSuite key={s.Generation} s={s} disabled={running || !!busy} run={runPython} ide={ide} />}
+          {python && <PythonCheck key={candidate} call={call} text={text} s={s} value={cases} setValue={setCases} disabled={running || !!busy} run={() => runPython()}/>}
            <ReviewStats s={s} exact={a?.Requirements.join("\n")===text} running={running} />
            <Evidence s={s} text={text} ide={ide} cases={cases} python={python} />{" "}
           {s.Tools.Enabled && (

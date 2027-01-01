@@ -1,4 +1,4 @@
-# KIKI Editor Desktop 1.2.0-beta.7
+# KIKI Editor Desktop 1.2.0-beta.8
 
 [한국어](README.md) · English
 
@@ -37,3 +37,11 @@ Close all windows and back up the project and the entire settings directory befo
 - Choose **문답과 함께 보관** (Save with Q&A) to resume hints and conversations in the same local project across Web, Desktop and `ke`. The editor stores the review as plain text in your settings directory. Recheck results and block selections after restoring. Files remain unchanged until you approve.
 
 Beta.6 cannot restore beta.7 hints. Use a separate empty settings directory during rollback.
+
+## Python project tests
+
+Open a trusted project folder with `-tools`. In Web or Desktop, choose the imported modules and `test_*.py` files under **Python 프로젝트 테스트** (Python project tests), then select **Python unittest 실행** (Run Python unittest). In `ke`, press F1 → F4 → F6 during review, enter one relative path per line and press F2.
+
+Open a failure location to inspect the relevant source line. Append a test ID such as `[test_value.Cases.test_value]` to a requirement to compare its model verdict with the test result. Rerun the suite and review again after editing or restoring a proposal.
+
+The editor accepts up to 16 files totaling 128 KiB and 64 tests. A separate Python worker and rootless Podman on Linux are required. On Windows, run the worker in WSL. See `tools/python/README.md` for setup.

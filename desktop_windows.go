@@ -61,6 +61,7 @@ func runDesktop(path string, enabled bool) error {
 	p.client = "GUI"
 	defer p.closeLinks()
 	p.Tools = findTools(enabled && !p.ReadOnly)
+	p.PythonSuite = p.suiteEnabled()
 	l, e := net.Listen("tcp4", "127.0.0.1:0")
 	if e != nil {
 		return e

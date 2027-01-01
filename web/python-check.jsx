@@ -83,3 +83,46 @@ export function Comparison({rows, run, current, boundary, rename}) {
     {run && !run.Python && run.Environment==="Python · Podman" && <b className="red">{run.Status}</b>}
   </section>;
 }
+
+
+export function PythonSuite({s, disabled, run, ide}) {
+  const [extra, choose] = React.useState([]);
+  const required = s.Review.map(item => item.Path).filter(path => path.endsWith(".py"));
+  const paths = s.Files.filter(path => path.endsWith(".py"));
+  const included = paths.filter(path => required.includes(path) || extra.includes(path));
+  const result = s.Execution?.Candidate === s.Candidate ? s.Execution.Suite : null;
+  const same = result && result.Files.join("\n") === included.join("\n");
+  const hasTest = included.some(path => /(^|\/)test_/.test(path));
+  return (
+    <section className="pyCheck" aria-label="Python 프로젝트 테스트">
+      <strong>Python 프로젝트 테스트</strong>
+      <small>변경 파일은 자동 포함됩니다. 가져오는 모듈과 test_*.py를 선택하세요.</small>
+      <details>
+        <summary>실행 파일 {included.length}/16개</summary>
+        {paths.map(path => (
+          <label key={path} className="suiteFile">
+            <input type="checkbox" checked={included.includes(path)} disabled={disabled || required.includes(path)}
+              onChange={event => choose(event.target.checked ? [...extra, path] : extra.filter(item => item !== path))} />
+            {path}
+          </label>
+        ))}
+      </details>
+      <small>선택 파일을 네트워크가 차단된 Podman 작업자에서 실행합니다.</small>
+      <button className="btn" disabled={disabled || !hasTest || included.length > 16}
+        onClick={() => run(included)}>Python unittest 실행</button>
+      {result && !same && <small>파일 선택이 바뀌었습니다. 현재 범위를 다시 검사하세요.</small>}
+      {same && <div className="suiteResults" aria-live="polite">
+        <b>{s.Execution.Status} · {seconds(result.ElapsedMS)}</b>
+        {(result.Tests || []).map(test => (
+          <div key={test.Name} className="suiteResult">
+            <span className={test.Status === "fail" ? "red" : test.Status === "pass" ? "green" : "dim"}>
+              {{fail:"실패", pass:"통과", skip:"건너뜀"}[test.Status]} · {test.Name}
+            </span>
+            {test.Status === "fail" && test.Path && <button disabled={disabled}
+              onClick={() => ide.action({...test, Column:1})}>실패 위치 · {test.Path}:{test.Line}</button>}
+          </div>
+        ))}
+      </div>}
+    </section>
+  );
+}

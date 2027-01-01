@@ -10,8 +10,9 @@ import (
 // Only structured results from an explicitly requested isolated run
 // can supply named test evidence. Model responses cannot populate this field.
 type executionProof struct {
-	Python                               *pythonResults `json:",omitempty"`
-	Kind                                 string         `json:",omitempty"`
+	Suite                                *pythonSuiteResult `json:",omitempty"`
+	Python                               *pythonResults     `json:",omitempty"`
+	Kind                                 string             `json:",omitempty"`
 	Candidate, Path, Environment, Status string
 	CheckedAt                            time.Time
 	Tests                                map[string]string

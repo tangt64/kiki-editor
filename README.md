@@ -8,7 +8,7 @@ KIKI Editor is a code editor for the browser, terminal (`ke`) and desktop. All t
 
 ## Downloads and quick start
 
-Get the **v1.2.0-beta.7 public beta** and SHA-256 checksums from [Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.7) or [GitHub](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.7).
+Get the **v1.2.0-beta.8 public beta** and SHA-256 checksums from [Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.8) or [GitHub](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.8).
 
 Compare the archive’s SHA-256 with the matching package checksum list. Extract it into a new folder and run the commands below from that folder. Use PowerShell on Windows.
 
@@ -22,7 +22,7 @@ Compare the archive’s SHA-256 with the matching package checksum list. Extract
 
 Web listens on the loopback interface by default. Open the full session URL printed in the terminal. Keep it private because it contains an access key. To open a project, replace the example file path with the path to a folder.
 
-[Web](COMMUNITY.en.md) · [Terminal](KE.en.md) · [Windows desktop](DESKTOP.en.md) · [Linux desktop](DESKTOP-LINUX.en.md) · [Release notes](releases/v1.2.0-beta.7.md)
+[Web](COMMUNITY.en.md) · [Terminal](KE.en.md) · [Windows desktop](DESKTOP.en.md) · [Linux desktop](DESKTOP-LINUX.en.md) · [Release notes](releases/v1.2.0-beta.8.md)
 
 ## Review workflow
 
@@ -81,6 +81,8 @@ In Web and Desktop, open **AI 이력** or press Ctrl+Shift+H. Refresh to see oth
 
 ### Before rolling back
 
+Back up project and settings before rolling back to beta.7. Rerun Python project tests after reopening beta.8.
+
 Close all windows and back up the project and the entire settings directory before rollback. Defaults are `%AppData%\kiki-editor` on Windows and `~/.config/kiki-editor` on Linux. Use your configured path if different. Approved history exports omit pending conversations.
 
 Older versions may drop timeline events, retention settings, client labels or the preferred explanation level when writing history. Beta.6 cannot restore hints saved by beta.7. Beta.5 cannot read a beta.6 review saved with questions. Do not delete it. Set `KIKI_CONFIG_HOME` to a separate empty folder during rollback. After updating again, close the app and switch back to the original settings directory. If damaged, keep the current directory separately and restore a known-good backup. Compare any externally modified source before reviewing it again.
@@ -128,6 +130,14 @@ Select a pending block and choose **Get a hint** (힌트 받기). On confirmatio
 Choose **Edit directly** (직접 고치기) to create a new candidate. The editor clears earlier verdicts and labels hints carried over from the same location. Opt in to saving the review with Q&A to resume the hints in the same local workspace. Run isolated tests and request another model review after restoring. A connection failure or timeout can be retried on the same candidate. Check the selected blocks and explicitly approve the final result to write files.
 
 In the terminal, open **F1 → F4** during review. Use **F2** for hints, **F3** to edit, **F2** in the editor to submit the revision and **F6** in the hint panel for isolated checks. Checks require `-tools` in a trusted project and a supported isolation environment. Use **F7** in review to reassess the requirements.
+
+## Python project tests
+
+Open a trusted project folder with `-tools`. In Web or Desktop, choose the imported modules and `test_*.py` files under **Python 프로젝트 테스트** (Python project tests), then select **Python unittest 실행** (Run Python unittest). In `ke`, press F1 → F4 → F6 during review, enter one relative path per line and press F2.
+
+Open a failure location to inspect the relevant source line. Append a test ID such as `[test_value.Cases.test_value]` to a requirement to compare its model verdict with the test result. Rerun the suite and review again after editing or restoring a proposal.
+
+The editor accepts up to 16 files totaling 128 KiB and 64 tests. A separate Python worker and rootless Podman on Linux are required. On Windows, run the worker in WSL. See [Python worker setup](tools/python/README.md) for setup.
 
 ## Review evidence
 
