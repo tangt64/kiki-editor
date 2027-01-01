@@ -165,6 +165,9 @@ func (m *consoleUI) gitApply() error {
 }
 
 func (m *consoleUI) suitePaths() string {
+	if scope := m.p.SuiteScope; scope != nil {
+		return scope.Runner + "\n" + strings.Join(scope.Files, "\n") + "\n"
+	}
 	for _, proof := range []*executionProof{m.p.Execution, m.p.LastExecution} {
 		if proof != nil && proof.Suite != nil {
 			return strings.Join(proof.Suite.Files, "\n") + "\n"

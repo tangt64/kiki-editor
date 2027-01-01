@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -16,19 +18,33 @@ type pythonSuiteTest struct {
 	Line               int
 }
 
+type pythonSuiteScope struct {
+	Files  []string
+	Runner string
+}
+
 type pythonSuiteResult struct {
-	Files     []string
-	Tests     []pythonSuiteTest
-	ElapsedMS int64
-	HintTest  string
-	bases     []change
+	Files         []string
+	Tests         []pythonSuiteTest
+	ElapsedMS     int64
+	HintTest      string
+	Runner        string `json:",omitempty"`
+	InputDigest   string `json:",omitempty"`
+	InputsChanged bool   `json:",omitempty"`
+	bases         []change
 }
 
 var suitePath = regexp.MustCompile(`^([A-Za-z_][A-Za-z0-9_]*/)*[A-Za-z_][A-Za-z0-9_]*\.py$`)
 var suiteName = regexp.MustCompile(`^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+){1,15}$`)
 
 func (p *project) suiteEnabled() bool {
-	return p.Tools.Enabled && p.root != nil && p.single == "" && p.Remote == "" && p.access == nil && !p.ReadOnly && !*tunnel && filepath.IsAbs(os.Getenv("KIKI_PYTHON_QUEUE"))
+	if p.root == nil || p.single != "" || p.Remote != "" || p.ReadOnly || *tunnel || !filepath.IsAbs(os.Getenv("KIKI_PYTHON_QUEUE")) {
+		return false
+	}
+	if p.access != nil {
+		return p.access.permit(command{Action: "pythonSuite"}) && (p.access.currentGrant == nil || p.access.currentGrant())
+	}
+	return p.Tools.Enabled
 }
 
 func (p *project) validateSuite(bases []change) error {
@@ -58,12 +74,12 @@ func (p *project) planPythonSuite(paths []string) (pythonJob, []change, error) {
 		}
 		bases = append(bases, change{Path: path, Base: base})
 		job.Files[path] = base
-		if strings.HasPrefix(filepath.Base(path), "test_") {
+		if strings.HasPrefix(filepath.Base(path), "test_") || strings.HasSuffix(path, "_test.py") {
 			testFiles++
 		}
 	}
 	if testFiles == 0 {
-		return job, nil, errors.New("test_*.py 파일을 한 개 이상 선택하세요")
+		return job, nil, errors.New("test_*.py 또는 *_test.py 파일을 선택하세요")
 	}
 	for _, draft := range p.Review {
 		if _, included := job.Files[draft.Path]; !included {
@@ -92,7 +108,7 @@ func (p *project) runPythonSuite(ctx context.Context, c command) (snapshot, erro
 	defer p.mu.Unlock()
 	if !p.suiteEnabled() || !c.Confirmed || p.Busy || p.terminals > 0 || len(p.Review) == 0 ||
 		p.Candidate == "" || p.Candidate != c.Choice || p.Version != c.Version {
-		return snapshot{}, errors.New("검사 동의, 로컬 도구 설정과 현재 후보를 확인하세요")
+		return snapshot{}, errors.New("검사 동의, 작업공간 권한과 현재 후보를 확인하세요")
 	}
 	if err := p.validate(p.inputs); err != nil {
 		return snapshot{}, err
@@ -108,6 +124,10 @@ func (p *project) runPythonSuite(ctx context.Context, c command) (snapshot, erro
 	if err != nil {
 		return snapshot{}, err
 	}
+	job.Runner, err = pythonRunner(c.Mode)
+	if err != nil {
+		return snapshot{}, err
+	}
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	p.Busy, p.cancel = true, cancel
@@ -116,21 +136,24 @@ func (p *project) runPythonSuite(ctx context.Context, c command) (snapshot, erro
 	reply, err := pythonDispatch(ctx, os.Getenv("KIKI_PYTHON_QUEUE"), job)
 	p.mu.Lock()
 	p.Busy, p.cancel = false, nil
-	if c.Version != p.Version || c.Choice != p.Candidate || p.validate(p.inputs) != nil || p.validateSuite(bases) != nil {
+	if !p.suiteEnabled() || c.Version != p.Version || c.Choice != p.Candidate || p.validate(p.inputs) != nil || p.validateSuite(bases) != nil {
 		return snapshot{}, errors.New("검사 중 파일 또는 후보 변경 · 다시 검사하세요")
 	}
-	proof := &executionProof{Candidate: c.Choice, Environment: "Python unittest · Podman", CheckedAt: time.Now().UTC(),
-		Tests: map[string]string{}, Suite: &pythonSuiteResult{Files: c.Paths, ElapsedMS: time.Since(started).Milliseconds(), bases: bases}}
+	p.SuiteScope = &pythonSuiteScope{Files: c.Paths, Runner: job.Runner}
+	proof := &executionProof{Candidate: c.Choice, Environment: "Python " + job.Runner + " · Podman", CheckedAt: time.Now().UTC(),
+		Tests: map[string]string{}, Suite: &pythonSuiteResult{Files: c.Paths, Runner: job.Runner, InputDigest: pythonInputDigest(job), ElapsedMS: time.Since(started).Milliseconds(), bases: bases}}
 	failed := true
 	switch {
 	case errors.Is(ctx.Err(), context.Canceled):
 		proof.Kind, proof.Status = "cancelled", "검사 중지 · 결과 미확인"
 	case errors.Is(ctx.Err(), context.DeadlineExceeded) || reply.Error == "timeout":
-		proof.Kind, proof.Status = "timeout", "Python unittest 시간 초과"
+		proof.Kind, proof.Status = "timeout", "Python 테스트 시간 초과"
+	case reply.Error == "pytest_unavailable":
+		proof.Kind, proof.Status = "environment", "pytest 이미지가 설정되지 않았습니다"
 	case err != nil || reply.Error == "environment":
 		proof.Kind, proof.Status = "environment", "Python 격리 환경 오류 · 결과 미확인"
 	case reply.Error != "" || !proof.recordPythonTests(job.Files, reply.Tests):
-		proof.Kind, proof.Status = "build", "Python unittest 결과 없음 · 선택한 파일과 가져오기 구문을 확인하세요"
+		proof.Kind, proof.Status = "build", "Python 테스트 결과 없음 · 선택한 파일과 가져오기 구문을 확인하세요"
 	default:
 		failed = proof.Kind != "completed"
 	}
@@ -172,7 +195,8 @@ func (x *executionProof) recordPythonTests(files map[string]string, tests []pyth
 			x.Suite.HintTest = test.Name
 		}
 	}
-	x.Status = fmt.Sprintf("Python unittest · 통과 %d · 실패 %d · 건너뜀 %d", passed, failed, skipped)
+	runner, _ := pythonRunner(x.Suite.Runner)
+	x.Status = fmt.Sprintf("Python %s · 통과 %d · 실패 %d · 건너뜀 %d", runner, passed, failed, skipped)
 	x.Kind = "completed"
 	if failed > 0 {
 		x.Kind = "test"
@@ -180,4 +204,72 @@ func (x *executionProof) recordPythonTests(files map[string]string, tests []pyth
 		x.Kind = "build"
 	}
 	return true
+}
+
+func pythonRunner(mode string) (string, error) {
+	switch mode {
+	case "", "unittest":
+		return "unittest", nil
+	case "pytest":
+		return mode, nil
+	default:
+		return "", errors.New("unittest 또는 pytest를 선택하세요")
+	}
+}
+
+func pythonInputDigest(job pythonJob) string {
+	input, _ := json.Marshal(job)
+	return fmt.Sprintf("%x", sha256.Sum256(input))
+}
+
+func (p *project) savePythonScope(c command) (snapshot, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.suiteEnabled() || p.Busy || !c.Confirmed || p.Candidate == "" || c.Choice != p.Candidate || p.Version != c.Version {
+		return snapshot{}, errors.New("현재 검토와 테스트 권한을 확인하세요")
+	}
+	runner, err := pythonRunner(c.Mode)
+	if err != nil {
+		return snapshot{}, err
+	}
+	if _, _, err := p.planPythonSuite(c.Paths); err != nil {
+		return snapshot{}, err
+	}
+	lock, err := p.activeJournal()
+	if err != nil {
+		return snapshot{}, err
+	}
+	if lock != nil {
+		defer lock.Close()
+	}
+	p.SuiteScope = &pythonSuiteScope{Files: c.Paths, Runner: runner}
+	p.syncJournalLocked("pythonScope")
+	return p.snapshot, nil
+}
+
+func (p *project) restorePythonSuite(j journal) {
+	if !p.suiteEnabled() {
+		return
+	}
+	scope := j.SuiteScope
+	if scope == nil && j.Execution != nil && j.Execution.Suite != nil {
+		scope = &pythonSuiteScope{Files: j.Execution.Suite.Files, Runner: j.Execution.Suite.Runner}
+	}
+	if scope != nil {
+		runner, err := pythonRunner(scope.Runner)
+		if err == nil {
+			p.SuiteScope = &pythonSuiteScope{Files: scope.Files, Runner: runner}
+		}
+	}
+	if j.Execution == nil || j.Execution.Suite == nil {
+		return
+	}
+	proof, run := *j.Execution, *j.Execution.Suite
+	proof.Suite = &run
+	run.bases = nil
+	job, _, err := p.planPythonSuite(run.Files)
+	runner, runnerErr := pythonRunner(run.Runner)
+	job.Runner = runner
+	run.InputsChanged = err != nil || runnerErr != nil || proof.Candidate != p.Candidate || run.InputDigest == "" || run.InputDigest != pythonInputDigest(job)
+	p.RestoredSuite = &proof
 }

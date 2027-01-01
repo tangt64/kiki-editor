@@ -86,29 +86,98 @@ class Results(unittest.TestResult):
         if err:
             self.row(test, "fail", err)
 
-sys.path.insert(0, str(root))
-results = Results()
+
+test_paths = [p for p in sorted(files) if pathlib.Path(p).name.startswith("test_") or p.endswith("_test.py")]
+
+def run_pytest():
+    import sysconfig
+
+    # Keep isolated startup and load only libraries installed into the pinned image.
+    sys.path.append(sysconfig.get_path("purelib"))
+    import pytest
+
+    class Reports:
+        names = {}
+        rows = {}
+
+        def pytest_collection_modifyitems(self, items):
+            if len(items) > 64:
+                pytest.exit("Test limit exceeded", returncode=4)
+            used = set()
+            for number, item in enumerate(items, 1):
+                parts = item.nodeid.split("::")
+                parts[0] = parts[0].removesuffix(".py").replace("/", ".")
+                name = ".".join(parts)
+                if "[" in name:
+                    name = name.split("[", 1)[0] + f"__case_{number}"
+                if len(name) > 256 or name in used or not re.fullmatch(r"[A-Za-z0-9_]+(\.[A-Za-z0-9_]+){1,15}", name):
+                    name = f"pytest.case_{number}"
+                used.add(name)
+                self.names[item.nodeid] = name
+
+        def pytest_runtest_logreport(self, report):
+            name = self.names.get(report.nodeid)
+            if not name or (report.when != "call" and report.passed):
+                return
+            path = ""
+            line = 0
+            if report.failed:
+                crash = getattr(report.longrepr, "reprcrash", None)
+                if crash:
+                    rel = str(crash.path).removeprefix("/suite/")
+                    if rel in files:
+                        path, line = rel, crash.lineno
+                if not path and report.location[0] in files and report.location[1] is not None:
+                    path, line = report.location[0], report.location[1] + 1
+            if self.rows.get(name, {}).get("Status") != "fail":
+                status = "fail" if report.failed else "skip" if report.skipped else "pass"
+                self.rows[name] = {"Name": name, "Status": status, "Path": path, "Line": line}
+
+    sys.path.insert(0, str(root))
+    os.environ["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
+    os.chdir(root)
+    reports = Reports()
+    code = pytest.main(["-q", "-c", "/dev/null", "--rootdir", str(root), "--confcutdir", str(root),
+                        "-p", "no:cacheprovider", *test_paths], plugins=[reports])
+    return list(reports.rows.values()) if code in (0, 1) else []
+
 with open(os.devnull, "w") as null, contextlib.redirect_stdout(null), contextlib.redirect_stderr(null):
-    names = [p[:-3].replace("/", ".") for p in sorted(files) if pathlib.Path(p).name.startswith("test_")]
-    unittest.defaultTestLoader.loadTestsFromNames(names).run(results)
-print(json.dumps(list(results.rows.values()), separators=(",", ":")))
+    if job.get("Runner") == "pytest":
+        rows = run_pytest()
+    else:
+        sys.path.insert(0, str(root))
+        results = Results()
+        names = [p[:-3].replace("/", ".") for p in test_paths]
+        unittest.defaultTestLoader.loadTestsFromNames(names).run(results)
+        rows = list(results.rows.values())
+print(json.dumps(rows, separators=(",", ":")))
 """
 
 queue = Path(os.environ["KIKI_PYTHON_QUEUE"])
 image = os.environ["KIKI_PYTHON_IMAGE"]
-if not re.fullmatch(r"[0-9a-f]{64}",image):
+pytest_image = os.environ.get("KIKI_PYTEST_IMAGE", "")
+if not re.fullmatch(r"[0-9a-f]{64}", image) or (pytest_image and not re.fullmatch(r"[0-9a-f]{64}", pytest_image)):
     raise ValueError("A pinned local image ID is required")
 os.umask(0o007)
 
 def isolated(data):
-    suite = "Files" in json.loads(data)
+    request = json.loads(data)
+    suite = "Files" in request
+    runner = request.get("Runner", "unittest")
+    if runner not in ("unittest", "pytest") or (not suite and runner == "pytest"):
+        return {"Error": "execution"}
+    if runner == "pytest" and not pytest_image:
+        return {"Error": "pytest_unavailable"}
+    selected_image = pytest_image if runner == "pytest" else image
     mounts = ["--tmpfs=/suite:rw,noexec,nosuid,nodev,size=4m,mode=1777"] if suite else []
+    if runner == "pytest":
+        mounts.append("--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=4m,mode=1777")
     cmd = ["podman","run","--rm","--pull=never","-i","--network=none",
            "--user=65534:65534","--read-only","--read-only-tmpfs=false",
            "--cap-drop=all","--security-opt=no-new-privileges","--pids-limit=16",
            "--ulimit=cpu=3:3","--ulimit=nofile=64:64","--ulimit=fsize=131072:131072",
            "--memory=128m","--memory-swap=128m",
-           "--timeout=8","--log-driver=none",*mounts,image,"python3","-I","-B","-S","-c",SUITE if suite else HARNESS]
+           "--timeout=8","--log-driver=none",*mounts,selected_image,"python3","-I","-B","-S","-c",SUITE if suite else HARNESS]
     # Limit file size inside the sandbox, never on Podman's own database.
     # Stop reading at the protocol limit even for raw writes to fd 1.
     import tempfile

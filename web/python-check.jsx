@@ -85,32 +85,71 @@ export function Comparison({rows, run, current, boundary, rename}) {
 }
 
 
-export function PythonSuite({s, disabled, run, ide}) {
-  const [extra, choose] = React.useState([]);
+
+export function PythonSuite({s, disabled, run, ide, call, state}) {
+  const [extra, choose] = React.useState(s.SuiteScope?.Files || []);
+  const [runner, setRunner] = React.useState(s.SuiteScope?.Runner || "unittest");
+  const [saving, setSaving] = React.useState(false);
+  const [notice, setNotice] = React.useState("");
   const required = s.Review.map(item => item.Path).filter(path => path.endsWith(".py"));
   const paths = s.Files.filter(path => path.endsWith(".py"));
   const included = paths.filter(path => required.includes(path) || extra.includes(path));
   const result = s.Execution?.Candidate === s.Candidate ? s.Execution.Suite : null;
-  const same = result && result.Files.join("\n") === included.join("\n");
-  const hasTest = included.some(path => /(^|\/)test_/.test(path));
+  const same = result && (result.Runner || "unittest") === runner &&
+    result.Files.slice().sort().join("\n") === included.slice().sort().join("\n");
+  const hasTest = included.some(path => /(^|\/)test_|_test\.py$/.test(path));
+  const prior = s.RestoredSuite || (s.Previous?.Execution?.Suite ? s.Previous.Execution : null);
+
+  async function applyScope() {
+    setSaving(true);
+    setNotice("");
+    try {
+      const next = await call("pythonScope", {Version:s.Version, Choice:s.Candidate,
+        Paths:included, Mode:runner, Confirmed:true});
+      state(old => old.Candidate === next.Candidate && old.Version === next.Version ? next : old);
+      setNotice("검사 범위 적용 · 검토를 보관하면 함께 저장합니다");
+    } catch (e) {
+      setNotice(e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <section className="pyCheck" aria-label="Python 프로젝트 테스트">
       <strong>Python 프로젝트 테스트</strong>
-      <small>변경 파일은 자동 포함됩니다. 가져오는 모듈과 test_*.py를 선택하세요.</small>
+      <label>테스트 실행기
+        <select aria-label="Python 테스트 실행기" value={runner} disabled={disabled || saving}
+          onChange={event => {setRunner(event.target.value);setNotice("");}}>
+          <option value="unittest">unittest</option>
+          <option value="pytest">pytest</option>
+        </select>
+      </label>
+      <small>변경 파일은 자동 포함됩니다. 가져오는 모듈과 테스트 파일을 선택하세요.</small>
       <details>
         <summary>실행 파일 {included.length}/16개</summary>
         {paths.map(path => (
           <label key={path} className="suiteFile">
-            <input type="checkbox" checked={included.includes(path)} disabled={disabled || required.includes(path)}
-              onChange={event => choose(event.target.checked ? [...extra, path] : extra.filter(item => item !== path))} />
+            <input type="checkbox" checked={included.includes(path)} disabled={disabled || saving || required.includes(path)}
+              onChange={event => {choose(event.target.checked ? [...extra, path] : extra.filter(item => item !== path));setNotice("");}} />
             {path}
           </label>
         ))}
       </details>
       <small>선택 파일을 네트워크가 차단된 Podman 작업자에서 실행합니다.</small>
-      <button className="btn" disabled={disabled || !hasTest || included.length > 16}
-        onClick={() => run(included)}>Python unittest 실행</button>
-      {result && !same && <small>파일 선택이 바뀌었습니다. 현재 범위를 다시 검사하세요.</small>}
+      <button className="btn" disabled={disabled || saving || !hasTest || included.length > 16}
+        onClick={() => run(included,runner)}>Python {runner} 실행</button>
+      <button className="btn" disabled={disabled || saving || !hasTest || included.length > 16}
+        onClick={applyScope}>검사 범위 적용</button>
+      {notice && <small aria-live="polite">{notice}</small>}
+      {result && !same && <small>파일 또는 실행기가 바뀌었습니다. 현재 범위를 다시 검사하세요.</small>}
+      {prior && <details className="suiteResults">
+        <summary>{s.RestoredSuite ? "보관에서 복구한 실행" : "이전 후보 실행"} · {prior.Status}</summary>
+        <small>{prior.Suite.InputsChanged ? "검사 입력이 바뀌었거나 일치 여부를 확인할 수 없습니다." : "이전 실행 기록입니다."} 현재 결과는 다시 실행해 확인하세요.</small>
+        <div>{prior.Suite.Files.join(", ")}</div>
+        {(prior.Suite.Tests || []).map(test => <div key={test.Name}>{test.Status} · {test.Name}
+          {test.Path && " · " + test.Path + ":" + test.Line}</div>)}
+      </details>}
       {same && <div className="suiteResults" aria-live="polite">
         <b>{s.Execution.Status} · {seconds(result.ElapsedMS)}</b>
         {(result.Tests || []).map(test => (

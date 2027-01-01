@@ -8,7 +8,7 @@ KIKI Editor is a code editor for the browser, terminal (`ke`) and desktop. All t
 
 ## Downloads and quick start
 
-Get the **v1.2.0-beta.8 public beta** and SHA-256 checksums from [Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.8) or [GitHub](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.8).
+Get the **v1.2.0-beta.9 public beta** and SHA-256 checksums from [Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.9) or [GitHub](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.9).
 
 Compare the archive’s SHA-256 with the matching package checksum list. Extract it into a new folder and run the commands below from that folder. Use PowerShell on Windows.
 
@@ -22,7 +22,7 @@ Compare the archive’s SHA-256 with the matching package checksum list. Extract
 
 Web listens on the loopback interface by default. Open the full session URL printed in the terminal. Keep it private because it contains an access key. To open a project, replace the example file path with the path to a folder.
 
-[Web](COMMUNITY.en.md) · [Terminal](KE.en.md) · [Windows desktop](DESKTOP.en.md) · [Linux desktop](DESKTOP-LINUX.en.md) · [Release notes](releases/v1.2.0-beta.8.md)
+[Web](COMMUNITY.en.md) · [Terminal](KE.en.md) · [Windows desktop](DESKTOP.en.md) · [Linux desktop](DESKTOP-LINUX.en.md) · [Release notes](releases/v1.2.0-beta.9.md)
 
 ## Review workflow
 
@@ -138,6 +138,10 @@ Open a trusted project folder with `-tools`. In Web or Desktop, choose the impor
 Open a failure location to inspect the relevant source line. Append a test ID such as `[test_value.Cases.test_value]` to a requirement to compare its model verdict with the test result. Rerun the suite and review again after editing or restoring a proposal.
 
 The editor accepts up to 16 files totaling 128 KiB and 64 tests. A separate Python worker and rootless Podman on Linux are required. On Windows, run the worker in WSL. See [Python worker setup](tools/python/README.md) for setup.
+
+### Shared testing and pytest in beta.9
+
+Administrators can enable testing for each shared project. Select `unittest` or `pytest`, apply the file scope and save the review. Reopening a saved review restores its runner and file selection and shows the previous result. Run the suite again to check the current candidate. See [Python worker setup](tools/python/README.md) for worker setup.
 
 ## Review evidence
 

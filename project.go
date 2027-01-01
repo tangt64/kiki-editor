@@ -40,6 +40,12 @@ type command struct {
 type snapshot struct {
 	PythonCheck               bool
 	PythonSuite               bool
+	SharedPythonSuite         bool
+	SuiteScope                *pythonSuiteScope
+	RestoredSuite             *executionProof
+	NativeDesktop             bool
+	DesktopRecovery           bool
+	DesktopRecoveryConflict   bool
 	ReviewHints               map[int]reviewHint
 	PendingQA, Resumed        bool
 	StorageLimit, StorageUsed int64
@@ -232,6 +238,7 @@ func (p *project) validate(inputs []change) error {
 
 func (p *project) start(inputs []change, list []proposal, prompt, feedback string) {
 	p.ReviewHints = nil
+	p.SuiteScope, p.RestoredSuite = nil, nil
 	p.Resumed = false
 	p.failed = nil
 	p.codeThreads = nil
@@ -251,6 +258,7 @@ func (p *project) end(msg string) {
 	p.Resumed = false
 	p.ReviewHints = nil
 	p.PendingQA = false
+	p.SuiteScope, p.RestoredSuite = nil, nil
 	p.Final = false
 	p.failed = nil
 	p.codeThreads = nil

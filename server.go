@@ -249,6 +249,14 @@ func webHandler(p *project, host, key string, recovery *localResume) http.Handle
 			}
 			enc.Encode(out)
 			return
+		case "pythonScope":
+			out, err := p.savePythonScope(c)
+			if err != nil {
+				fail(err)
+				return
+			}
+			enc.Encode(out)
+			return
 		case "pythonSuite":
 			out, err := p.runPythonSuite(r.Context(), c)
 			if err != nil {

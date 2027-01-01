@@ -26,7 +26,7 @@ export function Evidence({ s, text, ide, cases, python }) {
       rule,
       check,
       before,
-      test: python ? pythonStatus(i) : linked(rule, run),
+      test: python && run?.Python ? pythonStatus(i) : linked(rule, run),
       last: linked(rule, prior?.Execution),
     };
   });

@@ -1,4 +1,4 @@
-# KIKI Editor Desktop Beta 1.2.0-beta.8
+# KIKI Editor Desktop Beta 1.2.0-beta.9
 
 [한국어](README.md) · English
 
@@ -6,9 +6,9 @@ This beta targets Ubuntu 24.04 x64 and requires GTK 3 and WebKitGTK 4.1. Launch 
 
 ~~~sh
 sudo apt install libgtk-3-0t64 libwebkit2gtk-4.1-0
-sha256sum -c --ignore-missing KIKI-Editor-Desktop-1.2.0-beta.8-SHA256SUMS.txt
+sha256sum -c --ignore-missing KIKI-Editor-Desktop-1.2.0-beta.9-SHA256SUMS.txt
 mkdir -p kiki-desktop-beta
-tar -xzf KIKI-Editor-Desktop-1.2.0-beta.8-linux-amd64.tar.gz -C kiki-desktop-beta
+tar -xzf KIKI-Editor-Desktop-1.2.0-beta.9-linux-amd64.tar.gz -C kiki-desktop-beta
 cd kiki-desktop-beta
 ./install-desktop-linux.sh install
 "$HOME/.local/bin/kiki-desktop" -desktop "$PWD/example.txt"
@@ -49,3 +49,7 @@ Open a trusted project folder with `-tools`. In Web or Desktop, choose the impor
 Open a failure location to inspect the relevant source line. Append a test ID such as `[test_value.Cases.test_value]` to a requirement to compare its model verdict with the test result. Rerun the suite and review again after editing or restoring a proposal.
 
 The editor accepts up to 16 files totaling 128 KiB and 64 tests. A separate Python worker and rootless Podman on Linux are required. On Windows, run the worker in WSL. See `tools/python/README.md` for setup.
+
+### Shared testing and pytest in beta.9
+
+Administrators can enable testing for each shared project. Select `unittest` or `pytest`, apply the file scope and save the review. Reopening a saved review restores its runner and file selection and shows the previous result. Run the suite again to check the current candidate. See `tools/python/README.md` for worker setup.

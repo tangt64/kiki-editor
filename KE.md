@@ -1,14 +1,14 @@
-# KIKI Editor · ke 1.2.0-beta.8
+# KIKI Editor · ke 1.2.0-beta.9
 
 한국어 · [English](README.en.md)
 
 Linux amd64에서 Go, Node.js, 브라우저 없이 실행하는 터미널 에디터입니다. 설치 스크립트는 Linux의 `sh`, `flock`, `sha256sum`을 사용합니다.
 
 ~~~sh
-sha256sum -c KIKI-Editor-ke-1.2.0-beta.8-SHA256SUMS.txt
-mkdir -p ke-1.2.0-beta.8
-tar -xzf KIKI-Editor-ke-1.2.0-beta.8-linux-amd64.tar.gz -C ke-1.2.0-beta.8
-cd ke-1.2.0-beta.8
+sha256sum -c KIKI-Editor-ke-1.2.0-beta.9-SHA256SUMS.txt
+mkdir -p ke-1.2.0-beta.9
+tar -xzf KIKI-Editor-ke-1.2.0-beta.9-linux-amd64.tar.gz -C ke-1.2.0-beta.9
+cd ke-1.2.0-beta.9
 sh install-ke.sh install ./ke
 "$HOME/.local/bin/ke" ./example.txt
 ~~~
@@ -17,7 +17,7 @@ sh install-ke.sh install ./ke
 
 F1은 도움말, F7은 AI 요청, F10은 종료입니다. AI 요청과 검토 입력은 F2로 전송합니다. 변경을 포함한 뒤 F12로 최종 내용을 확인하고 F2로 승인 저장합니다. 모델은 `KIKI_URL`, `KIKI_MODEL`, 선택적 `KIKI_REVIEW_MODEL`, 필요한 경우 `KIKI_KEY`를 직접 설정합니다. F11에서 세션 모델을 확인할 수 있습니다. 전송할 파일을 확인한 후 요청하세요.
 
-### ke 문답 단축키 (v1.2.0-beta.8 공개 베타)
+### ke 문답 단축키 (v1.2.0-beta.9 공개 베타)
 
 수정하지 않은 파일에서 F8을 누른다. 검토 중에는 F1을 누른 뒤 F8을 누르거나 Ctrl+J를 쓴다. 기존 비교 화면은 검토 중 F8로 연다.
 
@@ -52,3 +52,7 @@ beta.6은 beta.7의 힌트를 복구할 수 없습니다. 롤백 중에는 별�
 실패 위치를 선택하면 해당 줄의 코드를 확인할 수 있습니다. 요구사항 끝에 `[test_value.Cases.test_value]`처럼 결과에 나온 이름을 적으면 AI 판정과 실제 테스트 결과가 함께 표시됩니다. 후보를 수정하거나 보관본을 복구했으면 다시 실행한 뒤 검토하고 승인하세요.
 
 파일은 최대 16개, 합계 128 KiB이며 테스트는 최대 64건입니다. Linux의 rootless Podman과 별도 Python 작업자가 필요합니다. Windows에서는 WSL에서 작업자를 실행할 수 있습니다. `tools/python/README.md`의 설치 안내를 참고하세요.
+
+### beta.9 공유 테스트와 pytest
+
+공유 서버에서는 관리자가 프로젝트별로 검사 기능을 켭니다. 검토 화면에서 `unittest` 또는 `pytest`를 고르고 파일 범위를 적용하세요. 보관한 검토를 복구하면 실행기, 선택 파일과 이전 결과를 확인할 수 있습니다. 현재 후보를 검사하려면 다시 실행하세요. 작업자 설정은 `tools/python/README.md`에 있습니다.

@@ -536,7 +536,7 @@ export function useIDE({
     (s?.Audit?.Blocked
       ? "AI 검토 · 문제 발견"
       : hasFailure
-        ? s?.Execution?.Suite ? s.Execution.Status : "빌드 실패"
+        ? (s?.Execution?.Suite ? s.Execution.Status : s?.RestoredSuite ? "이전 테스트 실패 · 재검사 필요" : "빌드 실패")
         : null) ||
     (!currentReport
       ? "검사 중"

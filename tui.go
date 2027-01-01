@@ -145,8 +145,13 @@ func (m *consoleUI) startWithThread(action string, conversation bool) tea.Cmd {
 	}
 	if action == "pythonSuite" {
 		c.Paths = nil
-		for _, path := range strings.Split(c.Text, "\n") {
-			if path = strings.TrimSpace(path); path != "" {
+		for index, path := range strings.Split(c.Text, "\n") {
+			path = strings.TrimSpace(path)
+			if index == 0 && (path == "pytest" || path == "unittest") {
+				c.Mode = path
+				continue
+			}
+			if path != "" {
 				c.Paths = append(c.Paths, path)
 			}
 		}
@@ -713,7 +718,7 @@ func (m *consoleUI) View() string {
 			note = "중지 요청 중 · 원본 유지"
 		}
 	} else if m.inputMode() {
-		label := map[string]string{"revise": "후보 직접 수정 · F2 새 후보 검토", "ask": "모델 전송", "edit": "직접 편집", "rewrite": "수정 요청", "audit": "원본·후보와 요구사항 전송", "pythonSuite": "Python unittest · test_*.py와 모듈 경로를 한 줄씩 · F2 격리 실행", "verify": "격리 환경 입력 (wsl / docker / podman / bwrap / ssh) · 프로젝트 전송", "build": "로컬 빌드 승인", "run": "로컬 실행 승인"}[m.mode]
+		label := map[string]string{"revise": "후보 직접 수정 · F2 새 후보 검토", "ask": "모델 전송", "edit": "직접 편집", "rewrite": "수정 요청", "audit": "원본·후보와 요구사항 전송", "pythonSuite": "Python 테스트 · 첫 줄 pytest 선택 가능 · 파일 경로 한 줄씩 · F2 실행", "verify": "격리 환경 입력 (wsl / docker / podman / bwrap / ssh) · 프로젝트 전송", "build": "로컬 빌드 승인", "run": "로컬 실행 승인"}[m.mode]
 		if m.mode == "shell" {
 			label = "사용할 셸 이름 · bash / sh / cmd / powershell / pwsh"
 		}

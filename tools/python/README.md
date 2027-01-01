@@ -1,4 +1,4 @@
-# Python unittest worker
+# Python test worker
 
 Run this companion process as an unprivileged user on Linux or WSL with rootless Podman and Python 3.12 or later. Use a private queue directory reachable from the editor. The editor must be started with `-tools` and the same queue in `KIKI_PYTHON_QUEUE`. For Windows with WSL, set the variable to the Windows absolute path in PowerShell and the equivalent Linux path for the worker.
 
@@ -15,3 +15,24 @@ Run the editor in another terminal with the queue environment variable set, then
 ---
 
 Linux 또는 WSL에서 일반 사용자로 rootless Podman과 Python 3.12 이상을 준비한 뒤 위 명령을 실행하세요. 에디터는 다른 터미널에서 `-tools`로 열고 `KIKI_PYTHON_QUEUE`에 같은 큐의 절대 경로를 지정합니다. Windows와 WSL의 경로 표기만 다릅니다. 큐를 프로젝트 안에 두지 마세요. 작업자는 네트워크를 차단한 컨테이너의 임시 파일시스템에서 선택한 모듈과 표준 라이브러리로 테스트를 실행합니다. 큐에는 선택한 코드가 잠시 저장되므로 접근 권한을 제한하세요.
+
+## Shared projects and pytest
+
+On the shared editor server, configure `KIKI_PYTHON_QUEUE` and set `"PythonSuite": true` on the relevant account's project assignment. Its `Allow` list needs `read`, `propose` and `verify`. Grant `send_to_model` for AI requests and `approve` for final saves as appropriate. Review checkpoints belong to the account and project on the server. Trial accounts and portal sessions are outside this feature's scope.
+
+Install pytest into a separate image before launching the worker. Pin the image ID on the worker. The following example uses Python 3.12 and pytest 8.4.2.
+
+~~~sh
+podman build --pull=never -t localhost/kiki-pytest:8.4.2 -f - . <<'CONTAINERFILE'
+FROM docker.io/library/python:3.12-alpine
+RUN python3 -m pip install --no-cache-dir pytest==8.4.2
+CONTAINERFILE
+export KIKI_PYTEST_IMAGE="$(podman image inspect --format '{{.Id}}' localhost/kiki-pytest:8.4.2)"
+python3 -IB tools/python/worker.py
+~~~
+
+The worker discovers selected `test_*.py` and `*_test.py` files. It supports built-in fixtures and selected `conftest.py` files. External plugin autoload and project configuration discovery are disabled. Apply a file scope before saving a review. On restore, rerun for a current result.
+
+---
+
+공유 서버는 프로젝트 할당에 `"PythonSuite": true`를 설정하고 `Allow`에 `read`, `propose`, `verify`를 지정하세요. 모델 전송과 승인 저장 권한은 별도로 설정합니다. pytest는 위 예처럼 검증한 이미지에 미리 설치하고 작업자에 `KIKI_PYTEST_IMAGE`로 이미지 ID를 지정하세요. 실행 중 패키지 설치나 외부 플러그인 자동 로드는 하지 않습니다. 선택 파일에 포함한 `conftest.py`와 기본 fixture를 사용할 수 있습니다. 복구한 결과는 과거 기록이며 현재 후보는 다시 검사합니다.

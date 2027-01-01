@@ -213,6 +213,10 @@ func (m *consoleUI) panelRows() []string {
 		if m.p.Execution != nil && m.p.Execution.Candidate == m.p.Candidate {
 			rows[1] = "실행 근거 · " + m.p.Execution.Status + " · " + m.p.Execution.Environment
 		}
+		if proof := m.p.RestoredSuite; proof != nil {
+			rows = append(rows, "복구한 이전 실행 · "+proof.Status+" · 재실행 필요", strings.Join(proof.Suite.Files, ", "))
+		}
+
 		return rows
 	case "help":
 		return []string{"F4 직접 풀어보기 · 검토 중 힌트 / 직접 수정 / 재검사", "F5 검토 보관함 · 문답과 함께 보관 / 복구", "F8 AI 이력 · 검토 중 F1 → F8 또는 Ctrl+J", "파일을 열면 바로 입력합니다.", "F2 검토 → 포함/제외 → F12 최종 확인", "최종 화면에서 F2로 승인 저장", "Ctrl+Z 실행 취소 · Ctrl+Y 다시 실행", "Ctrl+O 열기 · Ctrl+F 검색 · Ctrl+R 바꾸기", "Ctrl+S 검토 · Ctrl+T AI · Ctrl+Q 종료", "Ctrl+P 메뉴 · Esc 뒤로", "빌드·실행·셸은 -tools가 필요합니다."}

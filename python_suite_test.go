@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"kiki-editor/internal/lab"
 	"os"
 	"path/filepath"
 	"strings"
@@ -97,5 +98,102 @@ func TestPythonSuiteFailureLocation(t *testing.T) {
 	tests := []pythonSuiteTest{{"test_calc.Cases.test_bar", "fail", "test_calc.py", 2}, {"test_calc.Cases.test_foo", "pass", "../outside.py", 20}}
 	if !proof.recordPythonTests(map[string]string{"test_calc.py": "# first\n# second\n"}, tests) || proof.Kind != "test" || proof.Suite.Tests[0].Line != 2 || proof.Suite.Tests[1].Path != "" {
 		t.Fatal(proof)
+	}
+}
+
+func TestSharedPythonSuitePermission(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s := &accessSession{ctx: ctx, pythonSuite: true, grant: lab.Grant{
+		Scope:       lab.Scope{Provider: "shared", User: "tester", Project: "demo", Resource: "r", Workspace: "w"},
+		ExpiresAt:   time.Now().Add(time.Minute),
+		Permissions: map[lab.Action]bool{lab.Read: true, lab.Propose: true, lab.Verify: true},
+	}}
+	c := command{Action: "pythonSuite"}
+	if !s.permit(c) || !s.permit(command{Action: "pythonScope"}) {
+		t.Fatal("granted shared project was denied")
+	}
+	s.pythonSuite = false
+	if s.permit(c) {
+		t.Fatal("executed without project consent")
+	}
+	s.pythonSuite = true
+	delete(s.grant.Permissions, lab.Verify)
+	if s.permit(c) {
+		t.Fatal("executed without verify permission")
+	}
+	s.grant.Permissions[lab.Verify] = true
+	s.trial = &trialAccount{}
+	if s.permit(c) {
+		t.Fatal("executed for a trial account")
+	}
+	s.trial = nil
+	s.portal = &portalSession{}
+	if s.permit(c) {
+		t.Fatal("executed for a portal session")
+	}
+	s.portal = nil
+	cancel()
+	if s.permit(c) {
+		t.Fatal("executed after session cancellation")
+	}
+}
+
+func TestPythonSuiteRecoveryKeepsProofHistorical(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("KIKI_CONFIG_HOME", t.TempDir())
+	t.Setenv("KIKI_PYTHON_QUEUE", t.TempDir())
+	const source = "def value():\n    return 1\n"
+	const candidate = "def value():\n    return 2\n"
+	for name, text := range map[string]string{"value.py": source, "test_value.py": "# test\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open := func() *project {
+		p, err := newProject(dir, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { p.root.Close() })
+		p.Tools.Enabled = true
+		return p
+	}
+	p := open()
+	if err := p.act(command{Action: "edit", Changes: []change{{"value.py", source, candidate}}}); err != nil {
+		t.Fatal(err)
+	}
+	paths := []string{"value.py", "test_value.py"}
+	if _, err := p.savePythonScope(command{Confirmed: true, Choice: p.Candidate, Version: p.Version, Paths: paths, Mode: "pytest"}); err != nil {
+		t.Fatal(err)
+	}
+	job, _, err := p.planPythonSuite(paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job.Runner = "pytest"
+	p.Execution = &executionProof{Candidate: p.Candidate, Status: "previous pass",
+		Suite: &pythonSuiteResult{Files: paths, Runner: job.Runner, InputDigest: pythonInputDigest(job)}}
+	if _, err := p.journalAction(command{Choice: "save", Version: p.Version, ID: 7, Confirmed: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, changed := range []bool{false, true} {
+		if changed {
+			if err := os.WriteFile(filepath.Join(dir, "test_value.py"), []byte("# changed\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		next := open()
+		j, err := next.readJournal()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = next.journalAction(command{Choice: "resume", Text: j.Digest, Confirmed: true}); err != nil {
+			t.Fatal(err)
+		}
+		if next.Execution != nil || next.Audit != nil || next.SuiteScope == nil || next.SuiteScope.Runner != "pytest" ||
+			next.RestoredSuite == nil || next.RestoredSuite.Suite.InputsChanged != changed {
+			t.Fatalf("restored active=%v scope=%v historical=%v", next.Execution, next.SuiteScope, next.RestoredSuite)
+		}
 	}
 }

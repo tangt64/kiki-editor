@@ -1,14 +1,14 @@
-# KIKI Editor · ke 1.2.0-beta.8
+# KIKI Editor · ke 1.2.0-beta.9
 
 [한국어](README.md) · English
 
 Standalone terminal editor for Linux amd64. The installer needs a Linux shell, `flock`, and `sha256sum`.
 
 ~~~sh
-sha256sum -c KIKI-Editor-ke-1.2.0-beta.8-SHA256SUMS.txt
-mkdir -p ke-1.2.0-beta.8
-tar -xzf KIKI-Editor-ke-1.2.0-beta.8-linux-amd64.tar.gz -C ke-1.2.0-beta.8
-cd ke-1.2.0-beta.8
+sha256sum -c KIKI-Editor-ke-1.2.0-beta.9-SHA256SUMS.txt
+mkdir -p ke-1.2.0-beta.9
+tar -xzf KIKI-Editor-ke-1.2.0-beta.9-linux-amd64.tar.gz -C ke-1.2.0-beta.9
+cd ke-1.2.0-beta.9
 sh install-ke.sh install ./ke
 "$HOME/.local/bin/ke" ./example.txt
 ~~~
@@ -52,3 +52,7 @@ Open a trusted project folder with `-tools`. In Web or Desktop, choose the impor
 Open a failure location to inspect the relevant source line. Append a test ID such as `[test_value.Cases.test_value]` to a requirement to compare its model verdict with the test result. Rerun the suite and review again after editing or restoring a proposal.
 
 The editor accepts up to 16 files totaling 128 KiB and 64 tests. A separate Python worker and rootless Podman on Linux are required. On Windows, run the worker in WSL. See `tools/python/README.md` for setup.
+
+### Shared testing and pytest in beta.9
+
+Administrators can enable testing for each shared project. Select `unittest` or `pytest`, apply the file scope and save the review. Reopening a saved review restores its runner and file selection and shows the previous result. Run the suite again to check the current candidate. See `tools/python/README.md` for worker setup.

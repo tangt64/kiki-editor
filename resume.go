@@ -58,10 +58,11 @@ func (p *project) journalPath(slot int) (string, error) {
 }
 
 type journal struct {
-	Turns                                              int             `json:",omitempty"`
-	From                                               string          `json:",omitempty"`
-	Draft                                              *pendingReview  `json:",omitempty"`
-	Execution                                          *executionProof `json:"Execution,omitempty"`
+	Turns                                              int               `json:",omitempty"`
+	From                                               string            `json:",omitempty"`
+	Draft                                              *pendingReview    `json:",omitempty"`
+	SuiteScope                                         *pythonSuiteScope `json:",omitempty"`
+	Execution                                          *executionProof   `json:"Execution,omitempty"`
 	Scope                                              lab.Scope
 	Expires                                            time.Time
 	Prompt, Feedback, Candidate, Verification, Outcome string
@@ -125,6 +126,12 @@ func (p *project) saveJournal(expires time.Time) error {
 		return e
 	}
 	j := journal{Execution: p.Execution, Rules: p.savedRules, Scope: p.scope(), Expires: expires, Prompt: p.Prompt, Feedback: p.Feedback, Plan: p.Plan, Step: p.Step, Repairs: p.repairs, Inputs: p.inputs, Audit: p.Audit, History: p.History, Candidate: p.Candidate, Verification: p.Verification, Blocked: p.FailedReview || p.Audit != nil && p.Audit.Blocked}
+	if p.suiteEnabled() {
+		j.SuiteScope = p.SuiteScope
+		if j.Execution == nil && p.RestoredSuite != nil {
+			j.Execution = p.RestoredSuite
+		}
+	}
 	for _, d := range p.Review {
 		text, e := d.compose(false)
 		if e != nil {
@@ -253,6 +260,12 @@ func (p *project) journalAction(c command) (any, error) {
 		return exactProposals(j.Changes), nil
 	}
 	if c.Choice == "info" {
+		if !p.suiteEnabled() {
+			j.SuiteScope = nil
+			if j.Execution != nil && j.Execution.Suite != nil {
+				j.Execution = nil
+			}
+		}
 		pending := len(j.Changes) > 0
 		conflict := pending && p.validate(j.Inputs) != nil
 		j.Inputs = nil
@@ -328,6 +341,7 @@ func (p *project) journalAction(c command) (any, error) {
 	p.Verification = ""
 	p.Saved = nil
 	p.refreshReview()
+	p.restorePythonSuite(j)
 	p.FailedReview = j.Blocked
 	if j.Blocked {
 		p.failed = p.candidates()

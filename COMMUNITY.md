@@ -1,4 +1,4 @@
-# KIKI Editor Web 1.2.0-beta.8
+# KIKI Editor Web 1.2.0-beta.9
 
 한국어 · [English](README.en.md)
 
@@ -15,10 +15,10 @@
 ## Linux amd64
 
 ```sh
-sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.8-SHA256SUMS.txt
-mkdir -p kiki-1.2.0-beta.8
-tar -xzf KIKI-Editor-Web-1.2.0-beta.8-linux-amd64.tar.gz -C kiki-1.2.0-beta.8
-./kiki-1.2.0-beta.8/kiki -gui ./kiki-1.2.0-beta.8/example.txt
+sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.9-SHA256SUMS.txt
+mkdir -p kiki-1.2.0-beta.9
+tar -xzf KIKI-Editor-Web-1.2.0-beta.9-linux-amd64.tar.gz -C kiki-1.2.0-beta.9
+./kiki-1.2.0-beta.9/kiki -gui ./kiki-1.2.0-beta.9/example.txt
 ```
 
 업데이트는 새 버전 폴더에 풀어 실행 경로를 변경합니다. 이전 폴더로 돌아가면 실행 파일을 롤백할 수 있습니다. 프로젝트와 사용자 설정은 버전 폴더 밖에 보관하세요.
@@ -41,7 +41,7 @@ tar -xzf KIKI-Editor-Web-1.2.0-beta.8-linux-amd64.tar.gz -C kiki-1.2.0-beta.8
 
 백업은 코드와 문답이 포함된 평문 파일입니다. 민감 정보 감지에 누락이 있을 수 있으므로 저장소 밖에 보관하세요. 롤백 전에는 프로젝트와 설정 폴더를 백업하세요. 베타 3에서 이력을 다시 저장하면 새 타임라인과 보관 기간 설정이 사라질 수 있습니다.
 
-### 로컬 AI 코드 이력 공유 (v1.2.0-beta.8 공개 베타)
+### 로컬 AI 코드 이력 공유 (v1.2.0-beta.9 공개 베타)
 
 같은 사용자와 설정 폴더에서 **같은 프로젝트 폴더**를 열면 WEB·데스크톱·ke가 승인된 변경과 문답을 공유한다. 파일 하나만 직접 연 경우는 별도 작업공간이다. 이력 저장은 기본적으로 꺼져 있고, 켜면 코드와 문답이 설정 폴더에 평문으로 저장된다.
 
@@ -74,3 +74,7 @@ beta.6은 beta.7의 힌트를 복구할 수 없습니다. 롤백 중에는 별�
 실패 위치를 선택하면 해당 줄의 코드를 확인할 수 있습니다. 요구사항 끝에 `[test_value.Cases.test_value]`처럼 결과에 나온 이름을 적으면 AI 판정과 실제 테스트 결과가 함께 표시됩니다. 후보를 수정하거나 보관본을 복구했으면 다시 실행한 뒤 검토하고 승인하세요.
 
 파일은 최대 16개, 합계 128 KiB이며 테스트는 최대 64건입니다. Linux의 rootless Podman과 별도 Python 작업자가 필요합니다. Windows에서는 WSL에서 작업자를 실행할 수 있습니다. `tools/python/README.md`의 설치 안내를 참고하세요.
+
+### beta.9 공유 테스트와 pytest
+
+공유 서버에서는 관리자가 프로젝트별로 검사 기능을 켭니다. 검토 화면에서 `unittest` 또는 `pytest`를 고르고 파일 범위를 적용하세요. 보관한 검토를 복구하면 실행기, 선택 파일과 이전 결과를 확인할 수 있습니다. 현재 후보를 검사하려면 다시 실행하세요. 작업자 설정은 `tools/python/README.md`에 있습니다.

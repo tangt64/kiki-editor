@@ -8,7 +8,7 @@ KIKI Editor는 웹, 터미널(`ke`), 데스크톱에서 같은 Go 검토 엔진�
 
 ## 다운로드와 빠른 시작
 
-**공개 베타 v1.2.0-beta.8** 패키지와 SHA-256 목록은 [Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.8)와 [GitHub](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.8)에서 받으세요.
+**공개 베타 v1.2.0-beta.9** 패키지와 SHA-256 목록은 [Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.9)와 [GitHub](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.9)에서 받으세요.
 
 받은 압축 파일의 SHA-256을 해당 제품의 목록과 대조한 뒤 새 폴더에 압축을 푸세요. 아래 명령은 그 폴더에서 실행합니다. Windows에서는 PowerShell을 사용하세요.
 
@@ -22,7 +22,7 @@ KIKI Editor는 웹, 터미널(`ke`), 데스크톱에서 같은 Go 검토 엔진�
 
 웹은 기본적으로 로컬 루프백에서만 접속할 수 있습니다. 터미널에 표시된 세션 주소 전체를 브라우저에서 여세요. 주소에 접근 키가 포함되므로 공유하지 마세요. 프로젝트를 열려면 예제 파일 경로를 폴더 경로로 바꾸세요.
 
-[웹](COMMUNITY.md) · [터미널](KE.md) · [Windows 데스크톱](DESKTOP.md) · [Linux 데스크톱](DESKTOP-LINUX.md) · [릴리스 노트](releases/v1.2.0-beta.8.md)
+[웹](COMMUNITY.md) · [터미널](KE.md) · [Windows 데스크톱](DESKTOP.md) · [Linux 데스크톱](DESKTOP-LINUX.md) · [릴리스 노트](releases/v1.2.0-beta.9.md)
 
 ## 첫 변경 검토하기
 
@@ -134,6 +134,10 @@ bash podman.sh check
 실패 위치를 선택하면 해당 줄의 코드를 확인할 수 있습니다. 요구사항 끝에 `[test_value.Cases.test_value]`처럼 결과에 나온 이름을 적으면 AI 판정과 실제 테스트 결과가 함께 표시됩니다. 후보를 수정하거나 보관본을 복구했으면 다시 실행한 뒤 검토하고 승인하세요.
 
 파일은 최대 16개, 합계 128 KiB이며 테스트는 최대 64건입니다. Linux의 rootless Podman과 별도 Python 작업자가 필요합니다. Windows에서는 WSL에서 작업자를 실행할 수 있습니다. [Python 작업자 설치](tools/python/README.md)의 설치 안내를 참고하세요.
+
+### beta.9 공유 테스트와 pytest
+
+공유 서버에서는 관리자가 프로젝트별로 검사 기능을 켭니다. 검토 화면에서 `unittest` 또는 `pytest`를 고르고 파일 범위를 적용하세요. 보관한 검토를 복구하면 실행기, 선택 파일과 이전 결과를 확인할 수 있습니다. 현재 후보를 검사하려면 다시 실행하세요. 작업자 설정은 [Python 작업자 설정](tools/python/README.md)에 있습니다.
 
 ## 검토 근거
 

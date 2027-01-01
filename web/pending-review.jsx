@@ -46,7 +46,9 @@ export function PendingReview({
     if (
       save &&
       !confirm(
-        "이 컴퓨터의 보관함 1에 원본·후보·요구사항·검사 기록과 블록 힌트·문답을 7일간 평문으로 보관합니다. 승인 또는 폐기하면 임시 기록이 삭제됩니다. 계속할까요?",
+        s.SharedPythonSuite
+          ? "서버의 개인 보관함에 변경안, 요구사항과 Python 검사 범위·결과를 7일간 보관합니다. 계속할까요?"
+          : "이 컴퓨터의 보관함 1에 원본·후보·요구사항·검사 기록과 블록 힌트·문답을 7일간 평문으로 보관합니다. 승인 또는 폐기하면 임시 기록이 삭제됩니다. 계속할까요?",
       )
     )
       return;
@@ -58,7 +60,7 @@ export function PendingReview({
         Version: s.Version,
         Slot: 0,
         ID: 7,
-        IncludeQA: true,
+        IncludeQA: !s.SharedPythonSuite,
         Confirmed: true,
         Text: item.Digest,
         Plan: save ? [rules] : [],
@@ -104,7 +106,9 @@ export function PendingReview({
               ? "복구한 검토"
               : s.PendingQA
                 ? "문답 보관 중"
-                : "검토 이어가기"
+                : s.SharedPythonSuite && item?.Pending
+                  ? "검토 보관 중"
+                  : "검토 이어가기"
             : "승인 대기 중인 검토"}
         </strong>
         <button
@@ -149,7 +153,7 @@ export function PendingReview({
                 disabled={disabled || !item}
                 onClick={() => run(true)}
               >
-                문답과 함께 보관
+                {s.SharedPythonSuite ? "검토와 테스트 보관" : "문답과 함께 보관"}
               </button>
             ))}
           {s.PendingQA && (
@@ -174,8 +178,8 @@ export function PendingReview({
             <span>실행 검사</span>
             <b>{execution?.Status || s.Verification || "미실행"}</b>
           </div>
-          <ReviewHints key={s.Candidate + ":" + block?.ID}
-            {...{s,block,call,busy,setBusy,state,revise}}/>
+          {!s.SharedPythonSuite && <ReviewHints key={s.Candidate + ":" + block?.ID}
+            {...{s,block,call,busy,setBusy,state,revise}}/>}
           {mismatch && (
             <p role="alert">
               AI 충족 의견과 실패한 테스트가 있습니다. 요구사항별 근거를

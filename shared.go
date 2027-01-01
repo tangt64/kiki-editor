@@ -33,6 +33,7 @@ type account struct {
 type assignment struct {
 	Root, Resource, Workspace string
 	Allow                     []lab.Action
+	PythonSuite               bool `json:",omitempty"`
 }
 type sharedConfig struct {
 	Beta     bool
@@ -55,16 +56,18 @@ func printHash() {
 }
 
 type accessSession struct {
-	trial      *trialAccount
-	previewRun bool
-	portal     *portalSession
-	auditDir   string
-	ctx        context.Context
-	cancel     context.CancelFunc
-	grant      lab.Grant
-	project    *project
-	serve      http.Handler
-	version    [32]byte
+	trial        *trialAccount
+	previewRun   bool
+	pythonSuite  bool
+	currentGrant func() bool
+	portal       *portalSession
+	auditDir     string
+	ctx          context.Context
+	cancel       context.CancelFunc
+	grant        lab.Grant
+	project      *project
+	serve        http.Handler
+	version      [32]byte
 }
 
 func (s *accessSession) allowed(actions ...lab.Action) bool {
@@ -101,6 +104,8 @@ func (s *accessSession) permit(c command) bool {
 		return s.allowed(lab.Propose, lab.SendToModel)
 	case "approve":
 		return s.allowed(lab.Propose, lab.Approve)
+	case "pythonSuite", "pythonScope":
+		return s.portal == nil && s.trial == nil && s.pythonSuite && s.allowed(lab.Read, lab.Propose, lab.Verify)
 	case "pythonSuggest", "pythonCheck":
 		return s.portal == nil && s.project != nil && s.project.PythonCheck && s.allowed(lab.Read, lab.Propose, lab.Verify)
 	case "verify":
@@ -342,7 +347,8 @@ func (g *gateway) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx, cancel := context.WithDeadline(context.Background(), grant.ExpiresAt)
-	s := &accessSession{ctx: ctx, cancel: cancel, grant: grant, version: version}
+	s := &accessSession{ctx: ctx, cancel: cancel, grant: grant, version: version, pythonSuite: assigned.PythonSuite && trial == nil}
+	s.currentGrant = func() bool { return g.current(s) }
 	private := filepath.Join(home, ".kiki-private", fmt.Sprintf("%x", sha256.Sum256([]byte(in.User))))
 	if trial != nil {
 		if !g.trials.acquire(trial) {
@@ -375,6 +381,8 @@ func (g *gateway) login(w http.ResponseWriter, r *http.Request) {
 	}
 	p.PythonCheck = os.Getenv("KIKI_PYTHON_QUEUE") != "" && s.allowed(lab.Read, lab.Propose, lab.Verify)
 	s.project = p
+	p.PythonSuite = p.suiteEnabled()
+	p.SharedPythonSuite = p.PythonSuite
 	sessionKey := rand.Text()
 	s.serve = handler(p, g.host, sessionKey)
 	// The browser's login token never authenticates directly against a worker.
