@@ -1,14 +1,14 @@
-# KIKI Editor · ke 1.2.0-beta.9
+# KIKI Editor · ke 1.2.0-beta.10
 
 한국어 · [English](README.en.md)
 
 Linux amd64에서 Go, Node.js, 브라우저 없이 실행하는 터미널 에디터입니다. 설치 스크립트는 Linux의 `sh`, `flock`, `sha256sum`을 사용합니다.
 
 ~~~sh
-sha256sum -c KIKI-Editor-ke-1.2.0-beta.9-SHA256SUMS.txt
-mkdir -p ke-1.2.0-beta.9
-tar -xzf KIKI-Editor-ke-1.2.0-beta.9-linux-amd64.tar.gz -C ke-1.2.0-beta.9
-cd ke-1.2.0-beta.9
+sha256sum -c KIKI-Editor-ke-1.2.0-beta.10-SHA256SUMS.txt
+mkdir -p ke-1.2.0-beta.10
+tar -xzf KIKI-Editor-ke-1.2.0-beta.10-linux-amd64.tar.gz -C ke-1.2.0-beta.10
+cd ke-1.2.0-beta.10
 sh install-ke.sh install ./ke
 "$HOME/.local/bin/ke" ./example.txt
 ~~~
@@ -17,7 +17,7 @@ sh install-ke.sh install ./ke
 
 F1은 도움말, F7은 AI 요청, F10은 종료입니다. AI 요청과 검토 입력은 F2로 전송합니다. 변경을 포함한 뒤 F12로 최종 내용을 확인하고 F2로 승인 저장합니다. 모델은 `KIKI_URL`, `KIKI_MODEL`, 선택적 `KIKI_REVIEW_MODEL`, 필요한 경우 `KIKI_KEY`를 직접 설정합니다. F11에서 세션 모델을 확인할 수 있습니다. 전송할 파일을 확인한 후 요청하세요.
 
-### ke 문답 단축키 (v1.2.0-beta.9 공개 베타)
+### ke 문답 단축키 (v1.2.0-beta.10 공개 베타)
 
 수정하지 않은 파일에서 F8을 누른다. 검토 중에는 F1을 누른 뒤 F8을 누르거나 Ctrl+J를 쓴다. 기존 비교 화면은 검토 중 F8로 연다.
 

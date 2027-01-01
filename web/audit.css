@@ -108,6 +108,33 @@
   color: var(--dim);
   font-weight: 400;
 }
+.aiWait {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  background: #191b1f;
+  border: 1px solid #303339;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.aiWait strong {
+  color: #ffd34e;
+}
+.aiWait span {
+  font-variant-numeric: tabular-nums;
+}
+.aiWait progress,
+.aiWait small {
+  grid-column: 1/-1;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.aiWait progress {
+  height: 4px;
+  accent-color: #ffd34e;
+}
 
 .audit .pyCheck,.audit .checkBoard { margin:12px 0; padding:10px; background:var(--base); border:1px solid var(--edge); border-radius:7px }
 .audit .pyCheck small { display:block; margin:4px 0 }
@@ -153,3 +180,8 @@
 .suiteResult button {
   justify-self: start;
 }
+
+.suiteCompare { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11px; }
+.suiteCompare th, .suiteCompare td { padding: .4rem .25rem; text-align: left; border-bottom: 1px solid var(--line, #303339); }
+.suiteCompare th:first-child { width: 58%; }
+.suiteCompare td { overflow-wrap: anywhere; }

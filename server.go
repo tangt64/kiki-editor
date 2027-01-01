@@ -257,7 +257,7 @@ func webHandler(p *project, host, key string, recovery *localResume) http.Handle
 			}
 			enc.Encode(out)
 			return
-		case "pythonSuite":
+		case "pythonSuite", "pythonCollect":
 			out, err := p.runPythonSuite(r.Context(), c)
 			if err != nil {
 				fail(err)

@@ -36,3 +36,30 @@ The worker discovers selected `test_*.py` and `*_test.py` files. It supports bui
 ---
 
 공유 서버는 프로젝트 할당에 `"PythonSuite": true`를 설정하고 `Allow`에 `read`, `propose`, `verify`를 지정하세요. 모델 전송과 승인 저장 권한은 별도로 설정합니다. pytest는 위 예처럼 검증한 이미지에 미리 설치하고 작업자에 `KIKI_PYTEST_IMAGE`로 이미지 ID를 지정하세요. 실행 중 패키지 설치나 외부 플러그인 자동 로드는 하지 않습니다. 선택 파일에 포함한 `conftest.py`와 기본 fixture를 사용할 수 있습니다. 복구한 결과는 과거 기록이며 현재 후보는 다시 검사합니다.
+
+## beta.10 · Pinned pytest profiles and test cases
+
+Set KIKI_PYTEST_PROFILES in both the editor and the worker to the absolute path of the same administrator-managed JSON file. Assign a named profile with "PytestProfile" on a shared project, or set KIKI_PYTEST_PROFILE for a standalone workspace. Each profile contains an Image (a 64-character, lowercase local Podman image ID) and Packages (canonical lowercase distribution names mapped to exact versions). Include every installed Python distribution, including pytest and pip if present. Build the image from an approved lock file in advance. The isolated worker checks the exact installed packages before collecting or running any test.
+
+Use **pytest 목록 수집** (Collect pytest tests) in Web or Desktop, select individual cases and start the run. Collection imports test modules in the isolated container. Recollect when the code, files or profile changes. The comparison reports cases present in either of the two runs and marks cases absent from one run as not run. Linux ke supports the pinned runner at file scope.
+
+## beta.10 프로젝트별 잠금과 개별 테스트
+
+에디터와 작업자에서 `KIKI_PYTEST_PROFILES`를 동일한 관리자 전용 JSON 파일의 절대 경로로 지정하세요. Windows 에디터와 WSL 작업자는 같은 파일에 각자의 경로로 접근합니다. 프로젝트 할당에 `"PytestProfile": "team-python"`을 추가하고 기존 `PythonSuite` 설정과 권한을 사용합니다. 로컬 폴더의 에디터는 실행 환경에 `KIKI_PYTEST_PROFILE=team-python`을 지정할 수 있습니다. 프로필을 지정하지 않은 기존 설정은 `KIKI_PYTEST_IMAGE`를 계속 사용합니다.
+
+~~~json
+{
+  "team-python": {
+    "Image": "<rootless Podman 로컬 이미지 ID 64자리>",
+    "Packages": {
+      "pytest": "<고정 버전>"
+    }
+  }
+}
+~~~
+
+`Packages`에는 pytest 외에 이미지에 설치된 Python 배포 패키지 전체를 소문자 정규화 이름과 정확한 버전으로 기재하세요. pip이 설치되어 있다면 포함합니다. 이미지 ID와 패키지 목록을 둘 다 비교하므로 예시의 생략된 항목을 채워야 합니다. 관리자가 승인한 잠금 파일에서 이미지를 미리 구축하고, 검사 작업자에게 프로젝트 후보에 없는 호스트 파일이나 자격 증명을 제공하지 마세요.
+
+**pytest 목록 수집**은 격리 컨테이너에서 테스트 모듈을 가져옵니다. 가져오기 코드는 실행될 수 있습니다. 목록에서 확인할 사례를 고르고 **Python pytest 실행**을 선택하세요. 파일 내용, 후보 또는 프로필을 바꾼 경우 다시 수집해야 합니다. 특정 사례만 검증했다면 선택 실행으로 표시합니다. 검토 보관 후에도 선택한 사례 ID가 복구되며, 다시 수집하기 전에는 선택 실행을 할 수 없습니다.
+
+결과에는 사용한 이미지, 프로필, 고정 의존성 및 사례별 결과가 들어갑니다. 비교 표에는 이전 실행과 현재 실행을 표시하고 한쪽에서 실행하지 않은 사례는 미실행으로 남깁니다. 프로필 파일은 버전이 지정된 제품 소스와 별도로 관리하세요.

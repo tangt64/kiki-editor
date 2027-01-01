@@ -89,23 +89,31 @@ export function Comparison({rows, run, current, boundary, rename}) {
 export function PythonSuite({s, disabled, run, ide, call, state}) {
   const [extra, choose] = React.useState(s.SuiteScope?.Files || []);
   const [runner, setRunner] = React.useState(s.SuiteScope?.Runner || "unittest");
+  const [picked, setPicked] = React.useState(s.SuiteScope?.Selected || null);
   const [saving, setSaving] = React.useState(false);
   const [notice, setNotice] = React.useState("");
   const required = s.Review.map(item => item.Path).filter(path => path.endsWith(".py"));
   const paths = s.Files.filter(path => path.endsWith(".py"));
   const included = paths.filter(path => required.includes(path) || extra.includes(path));
   const result = s.Execution?.Candidate === s.Candidate ? s.Execution.Suite : null;
-  const same = result && (result.Runner || "unittest") === runner &&
-    result.Files.slice().sort().join("\n") === included.slice().sort().join("\n");
   const hasTest = included.some(path => /(^|\/)test_|_test\.py$/.test(path));
-  const prior = s.RestoredSuite || (s.Previous?.Execution?.Suite ? s.Previous.Execution : null);
+  const prior = result && s.SuitePrevious?.Suite ? s.SuitePrevious
+    : s.RestoredSuite || (s.Previous?.Execution?.Suite ? s.Previous.Execution : null);
+  const key = included.slice().sort().join("\n");
+  const catalog = runner === "pytest" && s.SuiteCatalog?.Candidate === s.Candidate &&
+    s.SuiteCatalog.Files.slice().sort().join("\n") === key ? s.SuiteCatalog : null;
+  const selected = catalog && picked !== null ? catalog.Tests.filter(test => picked.includes(test.ID)).map(test => test.ID) : [];
+  const same = result && (result.Runner || "unittest") === runner && result.Files.slice().sort().join("\n") === key &&
+    (result.Selected || []).slice().sort().join(",") === selected.slice().sort().join(",");
+  const unfinished = runner === "pytest" && picked !== null && (!catalog || selected.length === 0);
+  const locked = disabled || saving || !hasTest || included.length > 16;
 
   async function applyScope() {
     setSaving(true);
     setNotice("");
     try {
       const next = await call("pythonScope", {Version:s.Version, Choice:s.Candidate,
-        Paths:included, Mode:runner, Confirmed:true});
+        Paths:included, Mode:runner, PythonTests:selected, Confirmed:true});
       state(old => old.Candidate === next.Candidate && old.Version === next.Version ? next : old);
       setNotice("검사 범위 적용 · 검토를 보관하면 함께 저장합니다");
     } catch (e) {
@@ -137,12 +145,29 @@ export function PythonSuite({s, disabled, run, ide, call, state}) {
         ))}
       </details>
       <small>선택 파일을 네트워크가 차단된 Podman 작업자에서 실행합니다.</small>
-      <button className="btn" disabled={disabled || saving || !hasTest || included.length > 16}
-        onClick={() => run(included,runner)}>Python {runner} 실행</button>
-      <button className="btn" disabled={disabled || saving || !hasTest || included.length > 16}
+      {runner === "pytest" && <div className="suiteResults">
+        <button className="btn" disabled={locked} onClick={() => run(included,runner,[],true)}>pytest 목록 수집</button>
+        <small>목록 수집 중 모듈을 격리 환경에서 가져옵니다.</small>
+        {catalog && <details open>
+          <summary>pytest 사례 {catalog.Tests.length}개 · {picked === null ? "전체 실행" : selected.length+"개 선택"}</summary>
+          {catalog.Tests.map(test => <label className="suiteFile" key={test.ID}>
+            <input type="checkbox" checked={picked === null || selected.includes(test.ID)} disabled={disabled || saving}
+              onChange={event => {
+                const checked = picked === null ? catalog.Tests.map(item => item.ID) : selected;
+                setPicked(event.target.checked ? [...checked,test.ID] : checked.filter(id => id !== test.ID));
+              }} />
+            {test.Name}
+          </label>)}
+        </details>}
+        {picked !== null && <button disabled={disabled || saving} onClick={() => setPicked(null)}>전체 실행으로 전환</button>}
+        {unfinished && <small>{catalog ? "한 사례 이상 선택하세요." : "현재 변경안과 파일로 목록을 다시 수집하세요."}</small>}
+      </div>}
+      <button className="btn" disabled={locked || unfinished}
+        onClick={() => run(included,runner,selected)}>Python {runner} 실행</button>
+      <button className="btn" disabled={locked || unfinished}
         onClick={applyScope}>검사 범위 적용</button>
       {notice && <small aria-live="polite">{notice}</small>}
-      {result && !same && <small>파일 또는 실행기가 바뀌었습니다. 현재 범위를 다시 검사하세요.</small>}
+      {result && !same && <small>파일, 실행기 또는 테스트 선택이 바뀌었습니다. 현재 범위를 다시 검사하세요.</small>}
       {prior && <details className="suiteResults">
         <summary>{s.RestoredSuite ? "보관에서 복구한 실행" : "이전 후보 실행"} · {prior.Status}</summary>
         <small>{prior.Suite.InputsChanged ? "검사 입력이 바뀌었거나 일치 여부를 확인할 수 없습니다." : "이전 실행 기록입니다."} 현재 결과는 다시 실행해 확인하세요.</small>
@@ -152,6 +177,11 @@ export function PythonSuite({s, disabled, run, ide, call, state}) {
       </details>}
       {same && <div className="suiteResults" aria-live="polite">
         <b>{s.Execution.Status} · {seconds(result.ElapsedMS)}</b>
+        {result.Image && <small>이미지 {result.Image.slice(0,12)}{result.Profile && " · 잠금 프로필 "+result.Profile}</small>}
+        {result.Packages && <details><summary>고정 의존성 {Object.keys(result.Packages).length}개</summary>
+          {Object.entries(result.Packages).sort().map(([name, version]) => <div key={name}><code>{name}=={version}</code></div>)}
+        </details>}
+        {prior?.Suite && <SuiteRunComparison before={prior.Suite} after={result} />}
         {(result.Tests || []).map(test => (
           <div key={test.Name} className="suiteResult">
             <span className={test.Status === "fail" ? "red" : test.Status === "pass" ? "green" : "dim"}>
@@ -164,4 +194,32 @@ export function PythonSuite({s, disabled, run, ide, call, state}) {
       </div>}
     </section>
   );
+}
+
+
+function SuiteRunComparison({before, after}) {
+  const label = {pass:"통과", fail:"실패", skip:"건너뜀"};
+  const testKey = (item, run) => item.ID || ((run.Runner || "unittest") === "unittest" ? item.Name : "");
+  const oldRows = before.Tests || [];
+  const newRows = after.Tests || [];
+  const current = new Map(newRows.map(item => [testKey(item,after),item]).filter(([id]) => id));
+  const prior = new Map(oldRows.map(item => [testKey(item,before),item]).filter(([id]) => id));
+  const matchingRunner = before.Runner === after.Runner;
+  const rows = [
+    ...oldRows.map(item => [item, matchingRunner ? current.get(testKey(item,before)) : null]),
+    ...newRows.filter(item => !matchingRunner || !prior.has(testKey(item,after))).map(item => [null,item]),
+  ];
+  return <div className="suiteResults" aria-label="Python 실행 결과 비교">
+    <b>이전 실행과 비교</b>
+    <small>{before.InputDigest === after.InputDigest ? "검사 입력 동일" : "후보 또는 검사 입력 변경"}
+      {before.Image && after.Image && before.Image !== after.Image ? " · 실행 이미지 변경" : ""}</small>
+    <table className="suiteCompare">
+      <thead><tr><th>테스트</th><th>이전</th><th>현재</th></tr></thead>
+      <tbody>{rows.map(([old, next],index) => <tr key={index}>
+        <td>{(next || old).Name}</td>
+        <td className={old?.Status === "fail" ? "red" : ""}>{label[old?.Status] || "미실행"}</td>
+        <td className={next?.Status === "pass" ? "green" : next?.Status === "fail" ? "red" : ""}>{label[next?.Status] || "미실행"}</td>
+      </tr>)}</tbody>
+    </table>
+  </div>;
 }

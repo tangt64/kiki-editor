@@ -21,13 +21,18 @@ type pythonCall struct {
 	Args     []json.RawMessage
 }
 type pythonJob struct {
-	Files  map[string]string `json:",omitempty"`
-	Runner string            `json:",omitempty"`
-	Code   string
-	Calls  []pythonCall
+	Files         map[string]string `json:",omitempty"`
+	Runner        string            `json:",omitempty"`
+	Profile       string            `json:",omitempty"`
+	ProfileDigest string            `json:",omitempty"`
+	Collect       bool              `json:",omitempty"`
+	Selected      []string          `json:",omitempty"`
+	Code          string
+	Calls         []pythonCall
 }
 type pythonReply struct {
 	Tests  []pythonSuiteTest
+	Image  string
 	Error  string
 	Values []json.RawMessage
 }

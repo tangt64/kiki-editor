@@ -62,6 +62,7 @@ type journal struct {
 	From                                               string            `json:",omitempty"`
 	Draft                                              *pendingReview    `json:",omitempty"`
 	SuiteScope                                         *pythonSuiteScope `json:",omitempty"`
+	PreviousSuite                                      *executionProof   `json:",omitempty"`
 	Execution                                          *executionProof   `json:"Execution,omitempty"`
 	Scope                                              lab.Scope
 	Expires                                            time.Time
@@ -128,6 +129,7 @@ func (p *project) saveJournal(expires time.Time) error {
 	j := journal{Execution: p.Execution, Rules: p.savedRules, Scope: p.scope(), Expires: expires, Prompt: p.Prompt, Feedback: p.Feedback, Plan: p.Plan, Step: p.Step, Repairs: p.repairs, Inputs: p.inputs, Audit: p.Audit, History: p.History, Candidate: p.Candidate, Verification: p.Verification, Blocked: p.FailedReview || p.Audit != nil && p.Audit.Blocked}
 	if p.suiteEnabled() {
 		j.SuiteScope = p.SuiteScope
+		j.PreviousSuite = p.SuitePrevious
 		if j.Execution == nil && p.RestoredSuite != nil {
 			j.Execution = p.RestoredSuite
 		}
@@ -262,6 +264,7 @@ func (p *project) journalAction(c command) (any, error) {
 	if c.Choice == "info" {
 		if !p.suiteEnabled() {
 			j.SuiteScope = nil
+			j.PreviousSuite = nil
 			if j.Execution != nil && j.Execution.Suite != nil {
 				j.Execution = nil
 			}

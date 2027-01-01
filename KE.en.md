@@ -1,14 +1,14 @@
-# KIKI Editor · ke 1.2.0-beta.9
+# KIKI Editor · ke 1.2.0-beta.10
 
 [한국어](README.md) · English
 
 Standalone terminal editor for Linux amd64. The installer needs a Linux shell, `flock`, and `sha256sum`.
 
 ~~~sh
-sha256sum -c KIKI-Editor-ke-1.2.0-beta.9-SHA256SUMS.txt
-mkdir -p ke-1.2.0-beta.9
-tar -xzf KIKI-Editor-ke-1.2.0-beta.9-linux-amd64.tar.gz -C ke-1.2.0-beta.9
-cd ke-1.2.0-beta.9
+sha256sum -c KIKI-Editor-ke-1.2.0-beta.10-SHA256SUMS.txt
+mkdir -p ke-1.2.0-beta.10
+tar -xzf KIKI-Editor-ke-1.2.0-beta.10-linux-amd64.tar.gz -C ke-1.2.0-beta.10
+cd ke-1.2.0-beta.10
 sh install-ke.sh install ./ke
 "$HOME/.local/bin/ke" ./example.txt
 ~~~

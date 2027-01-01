@@ -95,7 +95,7 @@ func TestPythonSuiteCandidateAndApproval(t *testing.T) {
 
 func TestPythonSuiteFailureLocation(t *testing.T) {
 	proof := executionProof{Suite: &pythonSuiteResult{}}
-	tests := []pythonSuiteTest{{"test_calc.Cases.test_bar", "fail", "test_calc.py", 2}, {"test_calc.Cases.test_foo", "pass", "../outside.py", 20}}
+	tests := []pythonSuiteTest{{"test_calc.Cases.test_bar", "fail", "test_calc.py", 2, ""}, {"test_calc.Cases.test_foo", "pass", "../outside.py", 20, ""}}
 	if !proof.recordPythonTests(map[string]string{"test_calc.py": "# first\n# second\n"}, tests) || proof.Kind != "test" || proof.Suite.Tests[0].Line != 2 || proof.Suite.Tests[1].Path != "" {
 		t.Fatal(proof)
 	}
@@ -195,5 +195,65 @@ func TestPythonSuiteRecoveryKeepsProofHistorical(t *testing.T) {
 			next.RestoredSuite == nil || next.RestoredSuite.Suite.InputsChanged != changed {
 			t.Fatalf("restored active=%v scope=%v historical=%v", next.Execution, next.SuiteScope, next.RestoredSuite)
 		}
+	}
+}
+
+func TestPythonPinnedProfileAndCaseSelection(t *testing.T) {
+	b := filepath.Join(t.TempDir(), "pytest-profiles.json")
+	image := strings.Repeat("a", 64)
+	data := map[string]pythonProfile{
+		"project-a": {Image: image, Packages: map[string]string{"pytest": "8.4.2", "pluggy": "1.7.0"}},
+		"project-b": {Image: strings.Repeat("b", 64), Packages: map[string]string{"pytest": "8.4.2"}},
+	}
+	save := func() {
+		buf, err := json.Marshal(data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(b, buf, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save()
+	t.Setenv("KIKI_PYTEST_PROFILES", b)
+	t.Setenv("KIKI_PYTEST_PROFILE", "project-b")
+	p := &project{access: &accessSession{pytestProfile: "project-a"}}
+	p.Candidate = "candidate-a"
+	job := pythonJob{Runner: "pytest", Files: map[string]string{"test_demo.py": "def test_value():\n    pass\n"}}
+	profile, err := p.configurePythonJob(&job)
+	if err != nil || profile.Image != image || job.Profile != "project-a" || !matchesPythonImage(profile, image) || matchesPythonImage(profile, data["project-b"].Image) {
+		t.Fatal(profile, job.Profile, err)
+	}
+	id := strings.Repeat("1", 32)
+	two := strings.Repeat("2", 32)
+	tests := []pythonSuiteTest{{Name: "test_demo.test_value", ID: id, Path: "test_demo.py", Line: 1}, {Name: "test_demo.test_second", ID: two, Path: "test_demo.py", Line: 2}}
+	if !validPythonCatalog(tests, job.Files) {
+		t.Fatal("valid catalog rejected")
+	}
+	bad := append([]pythonSuiteTest(nil), tests...)
+	bad[1].Path = "../outside.py"
+	if validPythonCatalog(bad, job.Files) {
+		t.Fatal("out-of-scope test location accepted")
+	}
+	p.SuiteCatalog = &pythonSuiteCatalog{Candidate: p.Candidate, Digest: pythonInputDigest(job), Tests: tests}
+	if err = p.selectPythonTests(&job, []string{id}); err != nil || !matchesPythonSelection(job.Selected, tests[:1]) || matchesPythonSelection(job.Selected, tests) {
+		t.Fatal(job.Selected, err)
+	}
+	if err = p.selectPythonTests(&job, []string{id, id}); err == nil {
+		t.Fatal("duplicate IDs accepted")
+	}
+	job.Files["test_demo.py"] += "\n# changed"
+	if err = p.selectPythonTests(&job, []string{id}); err == nil {
+		t.Fatal("stale collection accepted")
+	}
+	job.Files["test_demo.py"] = "def test_value():\n    pass\n"
+	data["project-a"].Packages["pluggy"] = "1.8.0"
+	save()
+	_, err = p.configurePythonJob(&job)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = p.selectPythonTests(&job, []string{id}); err == nil {
+		t.Fatal("changed profile accepted an old collection")
 	}
 }

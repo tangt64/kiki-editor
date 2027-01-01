@@ -1,4 +1,5 @@
 """Run as an unprivileged Linux user with a dedicated input directory and rootless Podman."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -21,7 +22,7 @@ with open(os.devnull, "w") as null, contextlib.redirect_stdout(null):
 print(json.dumps(out, allow_nan=False, separators=(",",":")))
 """
 SUITE = r"""
-import contextlib, json, os, pathlib, re, sys, traceback, unittest
+import contextlib, hashlib, json, os, pathlib, re, sys, traceback, unittest
 
 root = pathlib.Path("/suite")
 job = json.load(sys.stdin)
@@ -62,7 +63,7 @@ class Results(unittest.TestResult):
             self.groups += 1
             name = f"unittest.setup_{self.groups}"
         path, line = location(err) if err else ("", 0)
-        self.rows[name] = {"Name": name, "Status": status, "Path": path, "Line": line}
+        self.rows[name] = {"ID": self.ids[report.nodeid], "Name": name, "Status": status, "Path": path, "Line": line}
 
     def addSuccess(self, test):
         self.row(test, "pass")
@@ -90,7 +91,19 @@ class Results(unittest.TestResult):
 test_paths = [p for p in sorted(files) if pathlib.Path(p).name.startswith("test_") or p.endswith("_test.py")]
 
 def run_pytest():
+    import importlib.metadata
     import sysconfig
+
+    if "LockedPackages" in job:
+        roots = sorted({sysconfig.get_path("purelib"), sysconfig.get_path("platlib")})
+        installed = {}
+        for dist in importlib.metadata.distributions(path=roots):
+            name = re.sub(r"[-_.]+", "-", dist.metadata["Name"].lower())
+            if name in installed:
+                return {"Error":"profile"}
+            installed[name] = dist.version
+        if installed != job["LockedPackages"]:
+            return {"Error":"profile"}
 
     # Keep isolated startup and load only libraries installed into the pinned image.
     sys.path.append(sysconfig.get_path("purelib"))
@@ -99,8 +112,10 @@ def run_pytest():
     class Reports:
         names = {}
         rows = {}
+        catalog = []
+        ids = {}
 
-        def pytest_collection_modifyitems(self, items):
+        def pytest_collection_modifyitems(self, config, items):
             if len(items) > 64:
                 pytest.exit("Test limit exceeded", returncode=4)
             used = set()
@@ -114,6 +129,18 @@ def run_pytest():
                     name = f"pytest.case_{number}"
                 used.add(name)
                 self.names[item.nodeid] = name
+                ident = hashlib.sha256(item.nodeid.encode()).hexdigest()[:32]
+                self.ids[item.nodeid] = ident
+                path, lineno, _ = item.location
+                path = str(path).removeprefix("/suite/")
+                self.catalog.append({"ID": ident, "Name": name, "Path": path, "Line": lineno + 1 if lineno is not None else 1})
+            if job.get("Selected"):
+                selected_ids = set(job["Selected"])
+                selected = [i for i in items if self.ids[i.nodeid] in selected_ids]
+                if len(selected) != len(selected_ids):
+                    pytest.exit("Selected tests changed", returncode=4)
+                config.hook.pytest_deselected(items=[i for i in items if self.ids[i.nodeid] not in selected_ids])
+                items[:] = selected
 
         def pytest_runtest_logreport(self, report):
             name = self.names.get(report.nodeid)
@@ -131,14 +158,17 @@ def run_pytest():
                     path, line = report.location[0], report.location[1] + 1
             if self.rows.get(name, {}).get("Status") != "fail":
                 status = "fail" if report.failed else "skip" if report.skipped else "pass"
-                self.rows[name] = {"Name": name, "Status": status, "Path": path, "Line": line}
+                self.rows[name] = {"ID": self.ids[report.nodeid], "Name": name, "Status": status, "Path": path, "Line": line}
 
     sys.path.insert(0, str(root))
     os.environ["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     os.chdir(root)
     reports = Reports()
+    options = ["--collect-only"] if job.get("Collect") else []
     code = pytest.main(["-q", "-c", "/dev/null", "--rootdir", str(root), "--confcutdir", str(root),
-                        "-p", "no:cacheprovider", *test_paths], plugins=[reports])
+                        "-p", "no:cacheprovider", *options, *test_paths], plugins=[reports])
+    if job.get("Collect"):
+        return reports.catalog if code == 0 else []
     return list(reports.rows.values()) if code in (0, 1) else []
 
 with open(os.devnull, "w") as null, contextlib.redirect_stdout(null), contextlib.redirect_stderr(null):
@@ -156,6 +186,7 @@ print(json.dumps(rows, separators=(",", ":")))
 queue = Path(os.environ["KIKI_PYTHON_QUEUE"])
 image = os.environ["KIKI_PYTHON_IMAGE"]
 pytest_image = os.environ.get("KIKI_PYTEST_IMAGE", "")
+profile_file = os.environ.get("KIKI_PYTEST_PROFILES", "")
 if not re.fullmatch(r"[0-9a-f]{64}", image) or (pytest_image and not re.fullmatch(r"[0-9a-f]{64}", pytest_image)):
     raise ValueError("A pinned local image ID is required")
 os.umask(0o007)
@@ -166,9 +197,29 @@ def isolated(data):
     runner = request.get("Runner", "unittest")
     if runner not in ("unittest", "pytest") or (not suite and runner == "pytest"):
         return {"Error": "execution"}
-    if runner == "pytest" and not pytest_image:
-        return {"Error": "pytest_unavailable"}
     selected_image = pytest_image if runner == "pytest" else image
+    if request.get("Profile"):
+        if runner != "pytest" or not os.path.isabs(profile_file):
+            return {"Error":"profile"}
+        try:
+            with open(profile_file, "rb") as profiles:
+                raw_profiles = profiles.read(65537)
+            if len(raw_profiles) > 65536:
+                return {"Error":"profile"}
+            profile = json.loads(raw_profiles)[request["Profile"]]
+            selected_image = profile["Image"]
+            packages = profile["Packages"]
+            if not re.fullmatch(r"[a-f0-9]{64}", selected_image) or not 1 <= len(packages) <= 128:
+                return {"Error":"profile"}
+            lock = selected_image + "\n" + "".join(f"{k}=={packages[k]}\n" for k in sorted(packages))
+            if hashlib.sha256(lock.encode()).hexdigest() != request.get("ProfileDigest"):
+                return {"Error":"profile"}
+            request["LockedPackages"] = packages
+        except (OSError, ValueError, KeyError, TypeError):
+            return {"Error":"profile"}
+        data = json.dumps(request, ensure_ascii=False).encode()
+    if not selected_image:
+        return {"Error": "pytest_unavailable"}
     mounts = ["--tmpfs=/suite:rw,noexec,nosuid,nodev,size=4m,mode=1777"] if suite else []
     if runner == "pytest":
         mounts.append("--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=4m,mode=1777")
@@ -209,9 +260,11 @@ def isolated(data):
             if rc:
                 return {"Error":"environment" if rc in (125,126,127) else "execution"}
     values = json.loads(raw)
+    if values == {"Error":"profile"}:
+        return values
     if not isinstance(values,list):
         return {"Error":"output"}
-    return {"Tests" if suite else "Values":values}
+    return {"Tests" if suite else "Values":values, "Image":selected_image}
 
 def serve(request):
     fd = os.open(request,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)

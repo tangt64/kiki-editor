@@ -19,6 +19,7 @@ import (
 type command struct {
 	RetryFormat, ReviewProgress, FreshReview bool
 	PythonCases                              string
+	PythonTests                              []string
 	IncludeQA                                bool
 	Days                                     int
 	Backup                                   *codeBackup
@@ -43,6 +44,8 @@ type snapshot struct {
 	SharedPythonSuite         bool
 	SuiteScope                *pythonSuiteScope
 	RestoredSuite             *executionProof
+	SuitePrevious             *executionProof
+	SuiteCatalog              *pythonSuiteCatalog
 	NativeDesktop             bool
 	DesktopRecovery           bool
 	DesktopRecoveryConflict   bool
@@ -238,7 +241,7 @@ func (p *project) validate(inputs []change) error {
 
 func (p *project) start(inputs []change, list []proposal, prompt, feedback string) {
 	p.ReviewHints = nil
-	p.SuiteScope, p.RestoredSuite = nil, nil
+	p.SuiteScope, p.RestoredSuite, p.SuitePrevious, p.SuiteCatalog = nil, nil, nil, nil
 	p.Resumed = false
 	p.failed = nil
 	p.codeThreads = nil
@@ -258,7 +261,7 @@ func (p *project) end(msg string) {
 	p.Resumed = false
 	p.ReviewHints = nil
 	p.PendingQA = false
-	p.SuiteScope, p.RestoredSuite = nil, nil
+	p.SuiteScope, p.RestoredSuite, p.SuitePrevious, p.SuiteCatalog = nil, nil, nil, nil
 	p.Final = false
 	p.failed = nil
 	p.codeThreads = nil
@@ -385,8 +388,13 @@ func (p *project) act(c command) error {
 	case "back":
 		p.Final = false
 	case "approve":
-		if p.Execution != nil && p.Execution.Candidate == p.Candidate && p.Execution.Suite != nil && p.validateSuite(p.Execution.Suite.bases) != nil {
-			return errors.New("Python 검사 파일 변경 · 다시 검사하세요")
+		if p.Execution != nil && p.Execution.Candidate == p.Candidate && p.Execution.Suite != nil {
+			run := p.Execution.Suite
+			job := pythonJob{Runner: run.Runner}
+			_, err := p.configurePythonJob(&job)
+			if err != nil || job.ProfileDigest != run.ProfileDigest || p.validateSuite(run.bases) != nil {
+				return errors.New("Python 검사 파일 또는 프로필 변경 · 다시 검사하세요")
+			}
 		}
 		if p.savedDigest != "" {
 			j, e := p.readJournal()

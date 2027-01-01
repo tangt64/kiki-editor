@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-var webVersion = "1.2.0-beta.9"
+var webVersion = "1.2.0-beta.10"
 
 func main() {
 	version := flag.Bool("version", false, "print KIKI Editor version")

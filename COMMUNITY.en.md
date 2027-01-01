@@ -1,4 +1,4 @@
-# KIKI Editor Web 1.2.0-beta.9
+# KIKI Editor Web 1.2.0-beta.10
 
 [한국어](README.md) · English
 
@@ -15,10 +15,10 @@ Use `-Action Update` for an existing installation and `-Action Rollback` to rest
 ## Linux amd64
 
 ```sh
-sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.9-SHA256SUMS.txt
-mkdir -p kiki-1.2.0-beta.9
-tar -xzf KIKI-Editor-Web-1.2.0-beta.9-linux-amd64.tar.gz -C kiki-1.2.0-beta.9
-./kiki-1.2.0-beta.9/kiki -gui ./kiki-1.2.0-beta.9/example.txt
+sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.10-SHA256SUMS.txt
+mkdir -p kiki-1.2.0-beta.10
+tar -xzf KIKI-Editor-Web-1.2.0-beta.10-linux-amd64.tar.gz -C kiki-1.2.0-beta.10
+./kiki-1.2.0-beta.10/kiki -gui ./kiki-1.2.0-beta.10/example.txt
 ```
 
 Extract each update into a separate directory and switch the path you run. Return to the previous directory to roll back the executable. Keep project files and user settings outside versioned package folders.

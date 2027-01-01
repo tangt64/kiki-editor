@@ -8,7 +8,7 @@ KIKI Editor는 웹, 터미널(`ke`), 데스크톱에서 같은 Go 검토 엔진�
 
 ## 다운로드와 빠른 시작
 
-**공개 베타 v1.2.0-beta.9** 패키지와 SHA-256 목록은 [Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.9)와 [GitHub](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.9)에서 받으세요.
+**공개 베타 v1.2.0-beta.10** 패키지와 SHA-256 목록은 [Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.10)와 [GitHub](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.10)에서 받으세요.
 
 받은 압축 파일의 SHA-256을 해당 제품의 목록과 대조한 뒤 새 폴더에 압축을 푸세요. 아래 명령은 그 폴더에서 실행합니다. Windows에서는 PowerShell을 사용하세요.
 
@@ -22,7 +22,7 @@ KIKI Editor는 웹, 터미널(`ke`), 데스크톱에서 같은 Go 검토 엔진�
 
 웹은 기본적으로 로컬 루프백에서만 접속할 수 있습니다. 터미널에 표시된 세션 주소 전체를 브라우저에서 여세요. 주소에 접근 키가 포함되므로 공유하지 마세요. 프로젝트를 열려면 예제 파일 경로를 폴더 경로로 바꾸세요.
 
-[웹](COMMUNITY.md) · [터미널](KE.md) · [Windows 데스크톱](DESKTOP.md) · [Linux 데스크톱](DESKTOP-LINUX.md) · [릴리스 노트](releases/v1.2.0-beta.9.md)
+[웹](COMMUNITY.md) · [터미널](KE.md) · [Windows 데스크톱](DESKTOP.md) · [Linux 데스크톱](DESKTOP-LINUX.md) · [릴리스 노트](releases/v1.2.0-beta.10.md)
 
 ## 첫 변경 검토하기
 
@@ -77,7 +77,7 @@ KIKI Editor는 웹, 터미널(`ke`), 데스크톱에서 같은 Go 검토 엔진�
 
 ### 이전 버전으로 돌아가기 전
 
-beta.7로 롤백하기 전 프로젝트와 설정을 백업하고 재업데이트 후 Python 프로젝트 테스트를 다시 실행하세요.
+beta.9로 롤백하기 전 프로젝트와 설정을 백업하세요. 다시 업데이트한 뒤 Python 테스트를 실행하세요.
 
 승인 이력 JSON에는 승인 대기 중인 문답이 포함되지 않습니다. 모든 창을 닫고 프로젝트와 설정 폴더 전체를 백업하세요. 기본 경로는 Windows의 `%AppData%\kiki-editor`와 Linux의 `~/.config/kiki-editor`입니다. 별도 경로를 설정했다면 해당 폴더를 사용하세요.
 
@@ -135,9 +135,11 @@ bash podman.sh check
 
 파일은 최대 16개, 합계 128 KiB이며 테스트는 최대 64건입니다. Linux의 rootless Podman과 별도 Python 작업자가 필요합니다. Windows에서는 WSL에서 작업자를 실행할 수 있습니다. [Python 작업자 설치](tools/python/README.md)의 설치 안내를 참고하세요.
 
-### beta.9 공유 테스트와 pytest
+### 공유 검사와 pytest 프로필 고정
 
 공유 서버에서는 관리자가 프로젝트별로 검사 기능을 켭니다. 검토 화면에서 `unittest` 또는 `pytest`를 고르고 파일 범위를 적용하세요. 보관한 검토를 복구하면 실행기, 선택 파일과 이전 결과를 확인할 수 있습니다. 현재 후보를 검사하려면 다시 실행하세요. 작업자 설정은 [Python 작업자 설정](tools/python/README.md)에 있습니다.
+
+beta.10에서는 관리자가 로컬 이미지 ID와 설치된 패키지 버전을 고정할 수 있습니다. 웹과 데스크톱에서 테스트 목록을 수집해 개별 사례를 선택하고 이전 결과와 비교하세요. 후보나 범위, 프로필이 바뀌면 다시 수집합니다. 실행하지 않은 사례는 미실행으로 표시됩니다.
 
 ## 검토 근거
 

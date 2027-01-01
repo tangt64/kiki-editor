@@ -85,19 +85,19 @@ export function useAudit({
    const python = s?.PythonCheck && s?.Review?.length === 1 && /\.py$/i.test(s.Review[0].Path);
    useEffect(()=>{ if (!candidate) setCases(""); },[candidate]);
    const suite = s?.PythonSuite && s?.Review?.some(item => item.Path.endsWith(".py"));
-   async function runPython(paths, runner) {
+   async function runPython(paths, runner, selectedTests, collect = false) {
      if (running || busy || (paths ? !suite : !python)) return;
      const ctl = new AbortController();
      controller.current = ctl;
      work(true);
      B("verify");
-     setPhase("Python 격리 테스트");
+     setPhase(collect ? "pytest 목록 수집" : "Python 격리 테스트");
      message("");
      try {
-       const next=await call(paths ? "pythonSuite" : "pythonCheck",{Version:s.Version,Choice:candidate,Path:s.Review[0].Path,Paths:paths,
-         Text:text,Mode:runner,PythonCases:cases,Confirmed:true},ctl.signal);
+       const next=await call(collect ? "pythonCollect" : paths ? "pythonSuite" : "pythonCheck",{Version:s.Version,Choice:candidate,Path:s.Review[0].Path,Paths:paths,
+         Text:text,Mode:runner,PythonCases:cases,PythonTests:selectedTests,Confirmed:true},ctl.signal);
        state(old=>old.Candidate===candidate && old.Version===next.Version ? next : old);
-       message(next.Verification);
+       message(collect ? "pytest 목록 수집 완료" : next.Verification);
      } catch(e) {
        message(ctl.signal.aborted?"검사 중지":e.message);
        try { const next=await call("state");state(old=>old.Candidate===candidate && old.Version===next.Version ? next : old); } catch {}
