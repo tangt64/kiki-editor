@@ -8,7 +8,7 @@ KIKI Editor is a code editor for the browser, terminal (`ke`) and desktop. All t
 
 ## Downloads and quick start
 
-Get the **v1.2.0-beta.10 public beta** and SHA-256 checksums from [Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.10) or [GitHub](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.10).
+Get the **v1.2.0-beta.11 public beta** and SHA-256 checksums from [Gitea](https://git.vlab.dustbox.kr/dustbox/kiki-editor/releases/tag/v1.2.0-beta.11) or [GitHub](https://github.com/tangt64/kiki-editor/releases/tag/v1.2.0-beta.11).
 
 Compare the archive’s SHA-256 with the matching package checksum list. Extract it into a new folder and run the commands below from that folder. Use PowerShell on Windows.
 
@@ -22,7 +22,7 @@ Compare the archive’s SHA-256 with the matching package checksum list. Extract
 
 Web listens on the loopback interface by default. Open the full session URL printed in the terminal. Keep it private because it contains an access key. To open a project, replace the example file path with the path to a folder.
 
-[Web](COMMUNITY.en.md) · [Terminal](KE.en.md) · [Windows desktop](DESKTOP.en.md) · [Linux desktop](DESKTOP-LINUX.en.md) · [Release notes](releases/v1.2.0-beta.10.md)
+[Web](COMMUNITY.en.md) · [Terminal](KE.en.md) · [Windows desktop](DESKTOP.en.md) · [Linux desktop](DESKTOP-LINUX.en.md) · [Release notes](releases/v1.2.0-beta.11.md)
 
 ## Review workflow
 
@@ -81,7 +81,7 @@ In Web and Desktop, open **AI 이력** or press Ctrl+Shift+H. Refresh to see oth
 
 ### Before rolling back
 
-Back up projects and settings before rolling back to beta.9. Rerun Python tests after upgrading again.
+Back up projects and settings before rolling back to beta.10. Rerun Python tests after upgrading again.
 
 Close all windows and back up the project and the entire settings directory before rollback. Defaults are `%AppData%\kiki-editor` on Windows and `~/.config/kiki-editor` on Linux. Use your configured path if different. Approved history exports omit pending conversations.
 
@@ -139,7 +139,11 @@ Open a failure location to inspect the relevant source line. Append a test ID su
 
 The editor accepts up to 16 files totaling 128 KiB and 64 tests. A separate Python worker and rootless Podman on Linux are required. On Windows, run the worker in WSL. See [Python worker setup](tools/python/README.md) for setup.
 
-### Shared testing and pinned pytest profiles
+#In beta.11, press **F1 → F6** during a review in `ke` to open the Python test scope. Enter one file path per line and press **F4** to collect pytest cases. Toggle cases with **Space** and run the selection with **F2**, or press **F6** to run the full suite. Press **Enter** on a failing result to open its source line.
+
+Press **F5** to open run history, mark the baseline with **F3**, then press **F2** on a different run to compare. Web and Desktop also let you select two runs under **보관한 검사 결과 비교** (Compare saved runs). Saving the review keeps up to ten recent results. Restored runs remain historical evidence. Run tests again against the current candidate.
+
+## Shared testing and pinned pytest profiles
 
 Administrators can enable testing for each shared project. Select `unittest` or `pytest`, apply the file scope and save the review. Reopening a saved review restores its runner and file selection and shows the previous result. Run the suite again to check the current candidate. See [Python worker setup](tools/python/README.md) for worker setup.
 

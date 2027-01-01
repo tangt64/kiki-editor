@@ -192,10 +192,32 @@ export function PythonSuite({s, disabled, run, ide, call, state}) {
           </div>
         ))}
       </div>}
+      {s.SuiteRuns?.length > 1 && <SuiteRunHistory runs={s.SuiteRuns} />}
     </section>
   );
 }
 
+function SuiteRunHistory({runs}) {
+  const [baseline, setBaseline] = React.useState(null);
+  const [target, setTarget] = React.useState(null);
+  const runKey = run => run.CheckedAt || "";
+  const before = runs.find(run => runKey(run) === baseline) || runs.at(-2);
+  const after = runs.find(run => runKey(run) === target) || runs.at(-1);
+  const options = runs.map((run,i) =>
+    <option key={runKey(run)} value={runKey(run)}>#{i+1} · {run.Status}</option>);
+  return <details className="suiteResults">
+    <summary>보관한 검사 결과 비교 · {runs.length}회</summary>
+    <small>이전 실행 기록입니다. 현재 후보의 결과는 다시 실행해 확인하세요.</small>
+    <label>기준 실행
+      <select value={runKey(before)} onChange={e => setBaseline(e.target.value)}>{options}</select>
+    </label>
+    <label>비교 실행
+      <select value={runKey(after)} onChange={e => setTarget(e.target.value)}>{options}</select>
+    </label>
+    {before === after ? <small>서로 다른 실행을 고르세요.</small>
+      : <SuiteRunComparison before={before.Suite} after={after.Suite} />}
+  </details>;
+}
 
 function SuiteRunComparison({before, after}) {
   const label = {pass:"통과", fail:"실패", skip:"건너뜀"};
@@ -204,7 +226,11 @@ function SuiteRunComparison({before, after}) {
   const newRows = after.Tests || [];
   const current = new Map(newRows.map(item => [testKey(item,after),item]).filter(([id]) => id));
   const prior = new Map(oldRows.map(item => [testKey(item,before),item]).filter(([id]) => id));
-  const matchingRunner = before.Runner === after.Runner;
+  const matchingRunner = (before.Runner || "unittest") === (after.Runner || "unittest");
+  const changedFiles = before.Files.slice().sort().join("\n") !== after.Files.slice().sort().join("\n");
+  const first = before.Packages || {}, next = after.Packages || {};
+  const dependencies = [...new Set([...Object.keys(first), ...Object.keys(next)])].sort()
+    .filter(name => first[name] !== next[name]);
   const rows = [
     ...oldRows.map(item => [item, matchingRunner ? current.get(testKey(item,before)) : null]),
     ...newRows.filter(item => !matchingRunner || !prior.has(testKey(item,after))).map(item => [null,item]),
@@ -212,7 +238,11 @@ function SuiteRunComparison({before, after}) {
   return <div className="suiteResults" aria-label="Python 실행 결과 비교">
     <b>이전 실행과 비교</b>
     <small>{before.InputDigest === after.InputDigest ? "검사 입력 동일" : "후보 또는 검사 입력 변경"}
-      {before.Image && after.Image && before.Image !== after.Image ? " · 실행 이미지 변경" : ""}</small>
+      {before.Image !== after.Image || before.Profile !== after.Profile
+        ? " · 실행 환경 " + (before.Profile || "") + " " + (before.Image || "").slice(0,12)
+          + " → " + (after.Profile || "") + " " + (after.Image || "").slice(0,12) : ""}</small>
+    {changedFiles && <small>검사 파일 · {before.Files.join(", ")} → {after.Files.join(", ")}</small>}
+    {dependencies.map(name => <small key={name}>의존성 {name} · {first[name] || "없음"} → {next[name] || "없음"}</small>)}
     <table className="suiteCompare">
       <thead><tr><th>테스트</th><th>이전</th><th>현재</th></tr></thead>
       <tbody>{rows.map(([old, next],index) => <tr key={index}>

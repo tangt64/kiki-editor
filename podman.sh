@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 root=$(cd -- "$(dirname -- "$0")" && pwd -P)
-image=${KIKI_IMAGE_NAME:-localhost/kiki-editor:1.2.0-beta.10}
+image=${KIKI_IMAGE_NAME:-localhost/kiki-editor:1.2.0-beta.11}
 name=${KIKI_NAME:-kiki-editor}
 port=${KIKI_PORT:-8190}
 origin=${KIKI_PUBLIC_ORIGIN:-http://127.0.0.1:$port}

@@ -170,7 +170,8 @@ func (m *consoleUI) suitePaths() string {
 	}
 	for _, proof := range []*executionProof{m.p.Execution, m.p.LastExecution} {
 		if proof != nil && proof.Suite != nil {
-			return strings.Join(proof.Suite.Files, "\n") + "\n"
+			runner, _ := pythonRunner(proof.Suite.Runner)
+			return runner + "\n" + strings.Join(proof.Suite.Files, "\n") + "\n"
 		}
 	}
 	var paths []string
@@ -200,8 +201,12 @@ func (m *consoleUI) jumpSuiteFailure(row string) bool {
 	if proof == nil || proof.Candidate != p.Candidate || proof.Suite == nil || p.validateSuite(proof.Suite.bases) != nil {
 		return false
 	}
+	job := pythonJob{Runner: proof.Suite.Runner}
+	if _, err := p.configurePythonJob(&job); err != nil || job.ProfileDigest != proof.Suite.ProfileDigest {
+		return false
+	}
 	for _, test := range proof.Suite.Tests {
-		if test.Status != "fail" || test.Path == "" || !strings.HasPrefix(row, fmt.Sprintf("%s:%d · ", test.Path, test.Line)) {
+		if test.Status != "fail" || test.Path == "" || row != fmt.Sprintf("%s:%d · fail · %s", test.Path, test.Line, test.Name) {
 			continue
 		}
 		source, ok := p.candidates()[test.Path]

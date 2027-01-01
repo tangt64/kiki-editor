@@ -1,14 +1,14 @@
-# KIKI Editor · ke 1.2.0-beta.10
+# KIKI Editor · ke 1.2.0-beta.11
 
 [한국어](README.md) · English
 
 Standalone terminal editor for Linux amd64. The installer needs a Linux shell, `flock`, and `sha256sum`.
 
 ~~~sh
-sha256sum -c KIKI-Editor-ke-1.2.0-beta.10-SHA256SUMS.txt
-mkdir -p ke-1.2.0-beta.10
-tar -xzf KIKI-Editor-ke-1.2.0-beta.10-linux-amd64.tar.gz -C ke-1.2.0-beta.10
-cd ke-1.2.0-beta.10
+sha256sum -c KIKI-Editor-ke-1.2.0-beta.11-SHA256SUMS.txt
+mkdir -p ke-1.2.0-beta.11
+tar -xzf KIKI-Editor-ke-1.2.0-beta.11-linux-amd64.tar.gz -C ke-1.2.0-beta.11
+cd ke-1.2.0-beta.11
 sh install-ke.sh install ./ke
 "$HOME/.local/bin/ke" ./example.txt
 ~~~
@@ -56,3 +56,10 @@ The editor accepts up to 16 files totaling 128 KiB and 64 tests. A separate Pyth
 ### Shared testing and pytest in beta.9
 
 Administrators can enable testing for each shared project. Select `unittest` or `pytest`, apply the file scope and save the review. Reopening a saved review restores its runner and file selection and shows the previous result. Run the suite again to check the current candidate. See `tools/python/README.md` for worker setup.
+
+
+### pytest cases and saved runs
+
+In beta.11, press **F1 → F6** during a review in `ke` to open the Python test scope. Enter one file path per line and press **F4** to collect pytest cases. Toggle cases with **Space** and run the selection with **F2**, or press **F6** to run the full suite. Press **Enter** on a failing result to open its source line.
+
+Press **F5** to open run history, mark the baseline with **F3**, then press **F2** on a different run to compare. Web and Desktop also let you select two runs under **보관한 검사 결과 비교** (Compare saved runs). Saving the review keeps up to ten recent results. Restored runs remain historical evidence. Run tests again against the current candidate.

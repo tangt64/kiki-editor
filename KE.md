@@ -1,14 +1,14 @@
-# KIKI Editor · ke 1.2.0-beta.10
+# KIKI Editor · ke 1.2.0-beta.11
 
 한국어 · [English](README.en.md)
 
 Linux amd64에서 Go, Node.js, 브라우저 없이 실행하는 터미널 에디터입니다. 설치 스크립트는 Linux의 `sh`, `flock`, `sha256sum`을 사용합니다.
 
 ~~~sh
-sha256sum -c KIKI-Editor-ke-1.2.0-beta.10-SHA256SUMS.txt
-mkdir -p ke-1.2.0-beta.10
-tar -xzf KIKI-Editor-ke-1.2.0-beta.10-linux-amd64.tar.gz -C ke-1.2.0-beta.10
-cd ke-1.2.0-beta.10
+sha256sum -c KIKI-Editor-ke-1.2.0-beta.11-SHA256SUMS.txt
+mkdir -p ke-1.2.0-beta.11
+tar -xzf KIKI-Editor-ke-1.2.0-beta.11-linux-amd64.tar.gz -C ke-1.2.0-beta.11
+cd ke-1.2.0-beta.11
 sh install-ke.sh install ./ke
 "$HOME/.local/bin/ke" ./example.txt
 ~~~
@@ -17,7 +17,7 @@ sh install-ke.sh install ./ke
 
 F1은 도움말, F7은 AI 요청, F10은 종료입니다. AI 요청과 검토 입력은 F2로 전송합니다. 변경을 포함한 뒤 F12로 최종 내용을 확인하고 F2로 승인 저장합니다. 모델은 `KIKI_URL`, `KIKI_MODEL`, 선택적 `KIKI_REVIEW_MODEL`, 필요한 경우 `KIKI_KEY`를 직접 설정합니다. F11에서 세션 모델을 확인할 수 있습니다. 전송할 파일을 확인한 후 요청하세요.
 
-### ke 문답 단축키 (v1.2.0-beta.10 공개 베타)
+### ke 문답 단축키 (v1.2.0-beta.11 공개 베타)
 
 수정하지 않은 파일에서 F8을 누른다. 검토 중에는 F1을 누른 뒤 F8을 누르거나 Ctrl+J를 쓴다. 기존 비교 화면은 검토 중 F8로 연다.
 
@@ -56,3 +56,10 @@ beta.6은 beta.7의 힌트를 복구할 수 없습니다. 롤백 중에는 별�
 ### beta.9 공유 테스트와 pytest
 
 공유 서버에서는 관리자가 프로젝트별로 검사 기능을 켭니다. 검토 화면에서 `unittest` 또는 `pytest`를 고르고 파일 범위를 적용하세요. 보관한 검토를 복구하면 실행기, 선택 파일과 이전 결과를 확인할 수 있습니다. 현재 후보를 검사하려면 다시 실행하세요. 작업자 설정은 `tools/python/README.md`에 있습니다.
+
+
+### pytest 사례 선택과 검사 이력
+
+beta.11의 `ke`에서는 변경 검토 중 **F1 → F6**으로 Python 검사 범위를 엽니다. 파일 경로를 한 줄씩 입력하고 **F4**로 pytest 목록을 수집하세요. 목록에서 **Space**로 고르고 **F2**로 선택 실행하거나 **F6**으로 전체 실행합니다. 실패한 행에서 **Enter**를 누르면 해당 코드 줄이 열립니다.
+
+**F5**로 검사 이력을 열고 **F3**으로 기준 실행을 지정한 뒤 다른 실행에서 **F2**로 비교합니다. 웹·데스크톱의 **보관한 검사 결과 비교**에서도 두 실행을 고를 수 있습니다. 검토와 함께 최근 실행을 최대 10회까지 보관합니다. 복구된 실행은 이력으로 표시되며 현재 변경안은 다시 검사해야 합니다.

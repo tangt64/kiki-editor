@@ -46,6 +46,7 @@ type snapshot struct {
 	RestoredSuite             *executionProof
 	SuitePrevious             *executionProof
 	SuiteCatalog              *pythonSuiteCatalog
+	SuiteRuns                 []*executionProof
 	NativeDesktop             bool
 	DesktopRecovery           bool
 	DesktopRecoveryConflict   bool
@@ -242,6 +243,7 @@ func (p *project) validate(inputs []change) error {
 func (p *project) start(inputs []change, list []proposal, prompt, feedback string) {
 	p.ReviewHints = nil
 	p.SuiteScope, p.RestoredSuite, p.SuitePrevious, p.SuiteCatalog = nil, nil, nil, nil
+	p.SuiteRuns = nil
 	p.Resumed = false
 	p.failed = nil
 	p.codeThreads = nil
@@ -262,6 +264,7 @@ func (p *project) end(msg string) {
 	p.ReviewHints = nil
 	p.PendingQA = false
 	p.SuiteScope, p.RestoredSuite, p.SuitePrevious, p.SuiteCatalog = nil, nil, nil, nil
+	p.SuiteRuns = nil
 	p.Final = false
 	p.failed = nil
 	p.codeThreads = nil

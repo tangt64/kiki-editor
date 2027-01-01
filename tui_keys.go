@@ -48,6 +48,7 @@ func (m *consoleUI) actions() []terminalAction {
 
 func (m *consoleUI) openPanel(name string) {
 	m.panel = name
+	m.suiteLog = false
 	m.pick = 0
 	m.note = ""
 	if name == "files" {

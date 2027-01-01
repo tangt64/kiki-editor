@@ -24,6 +24,10 @@ type consoleUI struct {
 	recoveryPending, discardRecovery     bool
 	recoveryDigest                       [32]byte
 	toolLog                              string
+	suiteLog                             bool
+	suiteSelection                       map[string]bool
+	suiteBefore                          int
+	suiteComparison                      []string
 	gitView                              repoView
 	gitPath, gitDiff                     string
 	gitBase, gitCommand                  string
@@ -129,12 +133,6 @@ func (m *consoleUI) startWithThread(action string, conversation bool) tea.Cmd {
 	if action == "audit" {
 		m.requirements = c.Text
 	}
-	m.lastAction, m.lastPrompt = action, c.Text
-	m.retryAction, m.retryPrompt = "", ""
-	m.started = time.Now()
-	m.elapsed = 0
-	m.stopping = false
-	m.originView = false
 	if action == "hint" {
 		d := p.Review[m.reviewFile]
 		c.ID = d.Blocks[m.block].ID
@@ -142,19 +140,6 @@ func (m *consoleUI) startWithThread(action string, conversation bool) tea.Cmd {
 		c.Path = d.Path
 		c.Slot = p.ReviewHints[c.ID].Level
 		c.Text = p.failingTest()
-	}
-	if action == "pythonSuite" {
-		c.Paths = nil
-		for index, path := range strings.Split(c.Text, "\n") {
-			path = strings.TrimSpace(path)
-			if index == 0 && (path == "pytest" || path == "unittest") {
-				c.Mode = path
-				continue
-			}
-			if path != "" {
-				c.Paths = append(c.Paths, path)
-			}
-		}
 	}
 	if action == "verify" {
 		c.Environment = m.input.Value()
@@ -173,6 +158,17 @@ func (m *consoleUI) startWithThread(action string, conversation bool) tea.Cmd {
 		c.Paths = []string{c.Path}
 		c.Bases = map[string]string{c.Path: m.base}
 	}
+	return m.runCommand(c)
+}
+
+func (m *consoleUI) runCommand(c command) tea.Cmd {
+	p, action := m.p, c.Action
+	m.lastAction, m.lastPrompt = action, c.Text
+	m.retryAction, m.retryPrompt = "", ""
+	m.started = time.Now()
+	m.elapsed = 0
+	m.stopping = false
+	m.originView = false
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
 	m.mode = "busy"
@@ -199,10 +195,10 @@ func (m *consoleUI) startWithThread(action string, conversation bool) tea.Cmd {
 			}
 		case "audit":
 			_, e = p.audit(ctx, c)
-		case "pythonSuite":
+		case "pythonSuite", "pythonCollect":
 			var result snapshot
 			result, e = p.runPythonSuite(ctx, c)
-			if e == nil {
+			if e == nil && action == "pythonSuite" {
 				note = pythonSuiteLog(result.Execution)
 			}
 		case "verify", "build", "run", "checktest":
@@ -294,6 +290,15 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.cancel = nil
 		m.mode = ""
 		m.note = v.message
+		if m.lastAction == "pythonCollect" {
+			if v.err != nil {
+				cmd := m.edit("pythonSuite", m.input.Value())
+				m.note = v.err.Error()
+				return m, cmd
+			}
+			m.openSuiteCatalog()
+			return m, nil
+		}
 		if m.lastAction == "hint" {
 			m.openPanel("hints")
 			if v.err != nil {
@@ -308,6 +313,7 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.toolLog += "\n" + v.err.Error()
 			}
 			m.openPanel("tool-log")
+			m.suiteLog = m.lastAction == "pythonSuite"
 			m.note = "Enter 오류 위치 · Esc 닫기"
 		}
 		if v.err != nil {
@@ -379,8 +385,17 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.openPanel("hints")
 			return m, nil
 		}
+		if m.panel == "help" && key.Type == tea.KeyF6 && p.PythonSuite {
+			m.panel = ""
+			return m, m.edit("pythonSuite", m.suitePaths())
+		}
 		if m.panel == "hints" {
 			return m, m.coachKey(key)
+		}
+		if m.panel == "suite-catalog" || m.panel == "suite-runs" || m.panel == "suite-compare" || m.panel == "tool-log" && m.suiteLog {
+			if cmd, handled := m.suitePanelKey(key); handled {
+				return m, cmd
+			}
 		}
 	}
 	if m.panel == "locker" && m.mode == "" {
@@ -403,6 +418,20 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.historyKey(key)
 	}
 	if m.inputMode() {
+		if m.mode == "pythonSuite" && !key.Paste {
+			switch key.Type {
+			case tea.KeyF4:
+				return m, m.submitSuite(true, false)
+			case tea.KeyF5:
+				m.mode = ""
+				m.openSuiteRuns()
+				return m, nil
+			case tea.KeyF6:
+				return m, m.submitSuite(false, true)
+			case tea.KeyF2, tea.KeyCtrlS:
+				return m, m.submitSuite(false, false)
+			}
+		}
 		if strings.HasPrefix(m.mode, "history-") && !key.Paste {
 			if k == "esc" {
 				m.mode = ""
@@ -713,12 +742,12 @@ func (m *consoleUI) View() string {
 			body = m.base
 		}
 		help = "F2 중지  F3 원본  F4 응답"
-		note = fmt.Sprintf("%s · %d초 · 원본 유지", map[string]string{"history-question": "AI 문답", "hint": "블록 힌트", "ask": "코드 생성", "rewrite": "재작성", "audit": "AI 검토", "verify": "격리 검사", "pythonSuite": "Python unittest"}[m.lastAction], int(m.elapsed.Seconds()))
+		note = fmt.Sprintf("%s · %d초 · 원본 유지", map[string]string{"history-question": "AI 문답", "hint": "블록 힌트", "ask": "코드 생성", "rewrite": "재작성", "audit": "AI 검토", "verify": "격리 검사", "pythonSuite": "Python 테스트", "pythonCollect": "pytest 목록 수집"}[m.lastAction], int(m.elapsed.Seconds()))
 		if m.stopping {
 			note = "중지 요청 중 · 원본 유지"
 		}
 	} else if m.inputMode() {
-		label := map[string]string{"revise": "후보 직접 수정 · F2 새 후보 검토", "ask": "모델 전송", "edit": "직접 편집", "rewrite": "수정 요청", "audit": "원본·후보와 요구사항 전송", "pythonSuite": "Python 테스트 · 첫 줄 pytest 선택 가능 · 파일 경로 한 줄씩 · F2 실행", "verify": "격리 환경 입력 (wsl / docker / podman / bwrap / ssh) · 프로젝트 전송", "build": "로컬 빌드 승인", "run": "로컬 실행 승인"}[m.mode]
+		label := map[string]string{"revise": "후보 직접 수정 · F2 새 후보 검토", "ask": "모델 전송", "edit": "직접 편집", "rewrite": "수정 요청", "audit": "원본·후보와 요구사항 전송", "pythonSuite": "Python 테스트 · 첫 줄 pytest 또는 unittest · 파일 경로 한 줄씩", "verify": "격리 환경 입력 (wsl / docker / podman / bwrap / ssh) · 프로젝트 전송", "build": "로컬 빌드 승인", "run": "로컬 실행 승인"}[m.mode]
 		if m.mode == "shell" {
 			label = "사용할 셸 이름 · bash / sh / cmd / powershell / pwsh"
 		}
@@ -744,7 +773,11 @@ func (m *consoleUI) View() string {
 		if m.mode == "git-commit" {
 			label = "커밋 메시지 입력 · F2 커밋"
 		}
-		return color(cut("KIKI · "+safeText(title)), "#FFD34E") + "\n" + cut(label) + "\n" + m.input.View() + "\n" + cut("F2 확인 · Ctrl+S 확인 · Esc 취소") + "\n" + cut(safeText(note))
+		keys := "F2 확인 · Ctrl+S 확인 · Esc 취소"
+		if m.mode == "pythonSuite" {
+			keys = "F4 pytest 수집 · F2 실행 · F6 전체 · F5 검사 이력 · Esc 취소"
+		}
+		return color(cut("KIKI · "+safeText(title)), "#FFD34E") + "\n" + cut(label) + "\n" + m.input.View() + "\n" + cut(keys) + "\n" + cut(safeText(note))
 	} else if len(p.Review) > 0 {
 		d := p.Review[m.reviewFile]
 		file = d.Path

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -198,10 +199,27 @@ func (p *project) runPythonSuite(ctx context.Context, c command) (snapshot, erro
 			break
 		}
 	}
+	p.rememberSuiteRun(proof)
 	if err := p.applyVerification(proof, failed); err != nil {
 		return snapshot{}, err
 	}
 	return p.snapshot, nil
+}
+
+const maxSuiteRuns = 10
+
+func (p *project) rememberSuiteRun(proof *executionProof) {
+	if proof == nil || proof.Suite == nil || len(proof.Suite.Tests) == 0 {
+		return
+	}
+	// The history stores results only. Live approval checks retain their own source bases.
+	run := *proof.Suite
+	run.bases = nil
+	p.SuiteRuns = append(p.SuiteRuns, &executionProof{Candidate: proof.Candidate, Kind: proof.Kind,
+		Status: proof.Status, CheckedAt: proof.CheckedAt, Suite: &run})
+	if len(p.SuiteRuns) > maxSuiteRuns {
+		p.SuiteRuns = slices.Clone(p.SuiteRuns[len(p.SuiteRuns)-maxSuiteRuns:])
+	}
 }
 
 func (x *executionProof) recordPythonTests(files map[string]string, tests []pythonSuiteTest) bool {
@@ -302,9 +320,18 @@ func (p *project) restorePythonSuite(j journal) {
 		return
 	}
 	p.SuitePrevious = j.PreviousSuite
+	p.SuiteRuns = nil
+	if len(j.SuiteRuns) == 0 {
+		p.rememberSuiteRun(j.PreviousSuite)
+		p.rememberSuiteRun(j.Execution)
+	} else {
+		for _, run := range j.SuiteRuns {
+			p.rememberSuiteRun(run)
+		}
+	}
 	scope := j.SuiteScope
 	if scope == nil && j.Execution != nil && j.Execution.Suite != nil {
-		scope = &pythonSuiteScope{Files: j.Execution.Suite.Files, Runner: j.Execution.Suite.Runner}
+		scope = &pythonSuiteScope{Files: j.Execution.Suite.Files, Runner: j.Execution.Suite.Runner, Selected: j.Execution.Suite.Selected}
 	}
 	if scope != nil {
 		runner, err := pythonRunner(scope.Runner)

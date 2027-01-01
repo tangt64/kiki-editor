@@ -1,4 +1,4 @@
-# KIKI Editor Web 1.2.0-beta.10
+# KIKI Editor Web 1.2.0-beta.11
 
 한국어 · [English](README.en.md)
 
@@ -15,10 +15,10 @@
 ## Linux amd64
 
 ```sh
-sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.10-SHA256SUMS.txt
-mkdir -p kiki-1.2.0-beta.10
-tar -xzf KIKI-Editor-Web-1.2.0-beta.10-linux-amd64.tar.gz -C kiki-1.2.0-beta.10
-./kiki-1.2.0-beta.10/kiki -gui ./kiki-1.2.0-beta.10/example.txt
+sha256sum -c --ignore-missing KIKI-Editor-Web-1.2.0-beta.11-SHA256SUMS.txt
+mkdir -p kiki-1.2.0-beta.11
+tar -xzf KIKI-Editor-Web-1.2.0-beta.11-linux-amd64.tar.gz -C kiki-1.2.0-beta.11
+./kiki-1.2.0-beta.11/kiki -gui ./kiki-1.2.0-beta.11/example.txt
 ```
 
 업데이트는 새 버전 폴더에 풀어 실행 경로를 변경합니다. 이전 폴더로 돌아가면 실행 파일을 롤백할 수 있습니다. 프로젝트와 사용자 설정은 버전 폴더 밖에 보관하세요.
@@ -41,7 +41,7 @@ tar -xzf KIKI-Editor-Web-1.2.0-beta.10-linux-amd64.tar.gz -C kiki-1.2.0-beta.10
 
 백업은 코드와 문답이 포함된 평문 파일입니다. 민감 정보 감지에 누락이 있을 수 있으므로 저장소 밖에 보관하세요. 롤백 전에는 프로젝트와 설정 폴더를 백업하세요. 베타 3에서 이력을 다시 저장하면 새 타임라인과 보관 기간 설정이 사라질 수 있습니다.
 
-### 로컬 AI 코드 이력 공유 (v1.2.0-beta.10 공개 베타)
+### 로컬 AI 코드 이력 공유 (v1.2.0-beta.11 공개 베타)
 
 같은 사용자와 설정 폴더에서 **같은 프로젝트 폴더**를 열면 WEB·데스크톱·ke가 승인된 변경과 문답을 공유한다. 파일 하나만 직접 연 경우는 별도 작업공간이다. 이력 저장은 기본적으로 꺼져 있고, 켜면 코드와 문답이 설정 폴더에 평문으로 저장된다.
 

@@ -1,4 +1,4 @@
-# KIKI Editor Desktop 1.2.0-beta.10
+# KIKI Editor Desktop 1.2.0-beta.11
 
 한국어 · [English](README.en.md)
 
@@ -12,7 +12,7 @@ Windows x64와 [Microsoft Edge WebView2 Evergreen Runtime](https://developer.mic
 
 모델 연결에는 사용자 환경의 `KIKI_URL`, `KIKI_MODEL`, 선택적 `KIKI_REVIEW_MODEL` 및 서비스가 요구하는 키를 사용합니다. 설정 변경 후 앱을 다시 시작하세요. 전송할 파일을 확인한 뒤 생성과 요구사항 검토를 실행하세요. 변경 비교에서 최종 확인을 거쳐 승인하면 저장됩니다.
 
-### 로컬 AI 코드 이력 공유 (v1.2.0-beta.10 공개 베타)
+### 로컬 AI 코드 이력 공유 (v1.2.0-beta.11 공개 베타)
 
 같은 사용자와 설정 폴더에서 **같은 프로젝트 폴더**를 열면 WEB·데스크톱·ke가 승인된 변경과 문답을 공유한다. 파일 하나만 직접 연 경우는 별도 작업공간이다. 이력 저장은 기본적으로 꺼져 있고, 켜면 코드와 문답이 설정 폴더에 평문으로 저장된다.
 

@@ -1,4 +1,4 @@
-# KIKI Editor 데스크톱 베타 1.2.0-beta.10
+# KIKI Editor 데스크톱 베타 1.2.0-beta.11
 
 한국어 · [English](README.en.md)
 
@@ -6,9 +6,9 @@ Ubuntu 24.04 x64에서 GTK 3와 WebKitGTK 4.1을 사용합니다. 기존 X11 또
 
 ~~~sh
 sudo apt install libgtk-3-0t64 libwebkit2gtk-4.1-0
-sha256sum -c --ignore-missing KIKI-Editor-Desktop-1.2.0-beta.10-SHA256SUMS.txt
+sha256sum -c --ignore-missing KIKI-Editor-Desktop-1.2.0-beta.11-SHA256SUMS.txt
 mkdir -p kiki-desktop-beta
-tar -xzf KIKI-Editor-Desktop-1.2.0-beta.10-linux-amd64.tar.gz -C kiki-desktop-beta
+tar -xzf KIKI-Editor-Desktop-1.2.0-beta.11-linux-amd64.tar.gz -C kiki-desktop-beta
 cd kiki-desktop-beta
 ./install-desktop-linux.sh install
 "$HOME/.local/bin/kiki-desktop" -desktop "$PWD/example.txt"
@@ -16,7 +16,7 @@ cd kiki-desktop-beta
 
 새 패키지에서 `./install-desktop-linux.sh update`를 실행합니다. 직전 버전 복원은 `./install-desktop-linux.sh rollback`을 사용합니다. 같은 설치 경로에서 **KIKI Editor (Beta)** 실행 항목도 사용할 수 있습니다.
 
-### 로컬 AI 코드 이력 공유 (v1.2.0-beta.10 공개 베타)
+### 로컬 AI 코드 이력 공유 (v1.2.0-beta.11 공개 베타)
 
 같은 사용자와 설정 폴더에서 **같은 프로젝트 폴더**를 열면 WEB·데스크톱·ke가 승인된 변경과 문답을 공유한다. 파일 하나만 직접 연 경우는 별도 작업공간이다. 이력 저장은 기본적으로 꺼져 있고, 켜면 코드와 문답이 설정 폴더에 평문으로 저장된다.
 

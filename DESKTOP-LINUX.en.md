@@ -1,4 +1,4 @@
-# KIKI Editor Desktop Beta 1.2.0-beta.10
+# KIKI Editor Desktop Beta 1.2.0-beta.11
 
 [한국어](README.md) · English
 
@@ -6,9 +6,9 @@ This beta targets Ubuntu 24.04 x64 and requires GTK 3 and WebKitGTK 4.1. Launch 
 
 ~~~sh
 sudo apt install libgtk-3-0t64 libwebkit2gtk-4.1-0
-sha256sum -c --ignore-missing KIKI-Editor-Desktop-1.2.0-beta.10-SHA256SUMS.txt
+sha256sum -c --ignore-missing KIKI-Editor-Desktop-1.2.0-beta.11-SHA256SUMS.txt
 mkdir -p kiki-desktop-beta
-tar -xzf KIKI-Editor-Desktop-1.2.0-beta.10-linux-amd64.tar.gz -C kiki-desktop-beta
+tar -xzf KIKI-Editor-Desktop-1.2.0-beta.11-linux-amd64.tar.gz -C kiki-desktop-beta
 cd kiki-desktop-beta
 ./install-desktop-linux.sh install
 "$HOME/.local/bin/kiki-desktop" -desktop "$PWD/example.txt"

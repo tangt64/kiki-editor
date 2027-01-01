@@ -1,4 +1,4 @@
-# KIKI Editor Desktop 1.2.0-beta.10
+# KIKI Editor Desktop 1.2.0-beta.11
 
 [한국어](README.md) · English
 

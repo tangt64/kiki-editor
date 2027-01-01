@@ -257,3 +257,72 @@ func TestPythonPinnedProfileAndCaseSelection(t *testing.T) {
 		t.Fatal("changed profile accepted an old collection")
 	}
 }
+
+func TestPythonSuiteRunHistory(t *testing.T) {
+	t.Setenv("KIKI_CONFIG_HOME", t.TempDir())
+	t.Setenv("KIKI_PYTHON_QUEUE", t.TempDir())
+	t.Setenv("KIKI_PYTEST_PROFILE", "")
+	dir := t.TempDir()
+	const original = "def value():\n    return 0\n"
+	for name, source := range map[string]string{"value.py": original, "test_value.py": "# test\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open := func() *project {
+		p, err := newProject(dir, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { p.root.Close() })
+		p.Tools.Enabled = true
+		return p
+	}
+	p := open()
+	if err := p.act(command{Action: "edit", Changes: []change{{"value.py", original, strings.Replace(original, "0", "1", 1)}}}); err != nil {
+		t.Fatal(err)
+	}
+	id := strings.Repeat("a", 32)
+	epoch := time.Now().UTC()
+	for i := range maxSuiteRuns + 2 {
+		proof := &executionProof{Candidate: p.Candidate, CheckedAt: epoch.Add(time.Duration(i) * time.Second),
+			Suite: &pythonSuiteResult{Runner: "pytest", Files: []string{"value.py", "test_value.py"},
+				Selected: []string{id}, bases: []change{{Path: "value.py", Base: original}},
+				Tests: []pythonSuiteTest{{ID: id, Name: "test_value.test_first", Status: "pass"}}}}
+		p.rememberSuiteRun(proof)
+		p.Execution = proof
+	}
+	p.rememberSuiteRun(&executionProof{Suite: &pythonSuiteResult{Runner: "pytest"}})
+	if len(p.SuiteRuns) != maxSuiteRuns || !p.SuiteRuns[0].CheckedAt.Equal(epoch.Add(2*time.Second)) ||
+		p.SuiteRuns[0].Suite.bases != nil || len(p.Execution.Suite.bases) != 1 {
+		t.Fatal("history must retain only bounded result data")
+	}
+	if _, err := p.journalAction(command{Choice: "save", Version: p.Version, ID: 7, Confirmed: true}); err != nil {
+		t.Fatal(err)
+	}
+	next := open()
+	j, err := next.readJournal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := next.journalAction(command{Choice: "resume", Text: j.Digest, Confirmed: true}); err != nil {
+		t.Fatal(err)
+	}
+	if len(next.SuiteRuns) != maxSuiteRuns || next.Execution != nil || next.SuiteCatalog != nil ||
+		next.SuiteScope == nil || len(next.SuiteScope.Selected) != 1 || next.SuiteScope.Selected[0] != id {
+		t.Fatal("restored history must preserve selection without creating active proof")
+	}
+}
+
+func TestTUISuiteComparisonUsesCaseID(t *testing.T) {
+	first := pythonSuiteTest{ID: "one", Name: "test_value.test_value__case_1", Status: "fail"}
+	second := pythonSuiteTest{ID: "two", Name: first.Name, Status: "pass"}
+	fixed := first
+	fixed.Name, fixed.Status = "test_value.test_value__case_2", "pass"
+	before := &executionProof{Suite: &pythonSuiteResult{Runner: "pytest", Tests: []pythonSuiteTest{first}}}
+	after := &executionProof{Suite: &pythonSuiteResult{Runner: "pytest", Tests: []pythonSuiteTest{second, fixed}}}
+	rows := strings.Join(suiteComparisonRows(before, after, 1, 3), "\n")
+	if !strings.Contains(rows, first.Name+" · 실패 → 통과") || !strings.Contains(rows, second.Name+" · 미실행 → 통과") {
+		t.Fatal(rows)
+	}
+}
