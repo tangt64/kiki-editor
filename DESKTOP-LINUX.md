@@ -1,4 +1,4 @@
-# KIKI Editor 데스크톱 베타 1.2.0-beta.6
+# KIKI Editor 데스크톱 베타 1.2.0-beta.7
 
 한국어 · [English](README.en.md)
 
@@ -6,9 +6,9 @@ Ubuntu 24.04 x64에서 GTK 3와 WebKitGTK 4.1을 사용합니다. 기존 X11 또
 
 ~~~sh
 sudo apt install libgtk-3-0t64 libwebkit2gtk-4.1-0
-sha256sum -c --ignore-missing KIKI-Editor-Desktop-1.2.0-beta.6-SHA256SUMS.txt
+sha256sum -c --ignore-missing KIKI-Editor-Desktop-1.2.0-beta.7-SHA256SUMS.txt
 mkdir -p kiki-desktop-beta
-tar -xzf KIKI-Editor-Desktop-1.2.0-beta.6-linux-amd64.tar.gz -C kiki-desktop-beta
+tar -xzf KIKI-Editor-Desktop-1.2.0-beta.7-linux-amd64.tar.gz -C kiki-desktop-beta
 cd kiki-desktop-beta
 ./install-desktop-linux.sh install
 "$HOME/.local/bin/kiki-desktop" -desktop "$PWD/example.txt"
@@ -16,7 +16,7 @@ cd kiki-desktop-beta
 
 새 패키지에서 `./install-desktop-linux.sh update`를 실행합니다. 직전 버전 복원은 `./install-desktop-linux.sh rollback`을 사용합니다. 같은 설치 경로에서 **KIKI Editor (Beta)** 실행 항목도 사용할 수 있습니다.
 
-### 로컬 AI 코드 이력 공유 (v1.2.0-beta.6 공개 베타)
+### 로컬 AI 코드 이력 공유 (v1.2.0-beta.7 공개 베타)
 
 같은 사용자와 설정 폴더에서 **같은 프로젝트 폴더**를 열면 WEB·데스크톱·ke가 승인된 변경과 문답을 공유한다. 파일 하나만 직접 연 경우는 별도 작업공간이다. 이력 저장은 기본적으로 꺼져 있고, 켜면 코드와 문답이 설정 폴더에 평문으로 저장된다.
 
@@ -33,3 +33,11 @@ ke에서는 F1 → F5로 보관함을 열고 좌우로 이동하세요. F2는 �
 임시 보관은 기본적으로 꺼져 있습니다. 켜면 원본·변경안·요청·검사 기록·문답이 설정 폴더에 평문으로 저장됩니다. 민감한 자료는 보관하지 마세요. 승인 저장이나 폐기 시 임시 기록을 삭제합니다. 승인 이후에도 문답을 남기려면 AI 코드 이력 저장을 별도로 켜세요.
 
 롤백 전 모든 창을 닫고 프로젝트와 설정 폴더 전체를 별도로 백업하세요. 기본 설정 위치는 Windows의 `%AppData%\kiki-editor`와 Linux의 `~/.config/kiki-editor`입니다. 경로를 변경했다면 실제 설정 폴더를 사용하세요. 승인 이력 JSON에는 대기 문답이 없습니다. beta.5는 beta.6의 문답 보관본을 읽을 수 없습니다. 삭제하지 말고 롤백 중에는 `KIKI_CONFIG_HOME`을 빈 별도 폴더로 지정하세요. 재업데이트 후 앱을 닫고 원래 설정 경로로 돌아오세요. 손상된 경우 현재 폴더를 따로 보존하고 정상 백업으로 복원하세요. 외부에서 변경한 원본은 비교 후 다시 검토하세요.
+
+## 직접 풀어보기 · beta.7
+
+- 웹과 데스크톱에서 변경 블록을 선택하고 **힌트 받기**를 누르세요. 첫 요청을 확인하면 변경 전후 코드와 언어, 실패한 테스트 이름 하나가 있을 경우 그 이름을 모델에 보냅니다. 나머지 두 힌트는 추가 전송 없이 확인할 수 있습니다.
+- **직접 고치기**로 수정한 뒤 격리 검사와 AI 검토를 다시 요청하세요. `ke`에서는 검토 중 F1 → F4를 누른 뒤 F2로 힌트를 보고 F3으로 수정합니다. 미승인 코드를 검사하려면 신뢰하는 프로젝트에서 `-tools`와 지원되는 격리 환경이 필요합니다.
+- **문답과 함께 보관**으로 저장하면 같은 로컬 프로젝트의 웹·데스크톱·`ke`에서 힌트와 문답을 이어갈 수 있습니다. 보관본은 설정 폴더에 평문으로 저장됩니다. 복구 후 검사 결과와 블록 선택을 다시 확인하세요. 최종 승인 전에는 원본이 바뀌지 않습니다.
+
+beta.6은 beta.7의 힌트를 복구할 수 없습니다. 롤백 중에는 별도의 빈 설정 폴더를 사용하세요.

@@ -310,7 +310,12 @@ func (p *project) journalAction(c command) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	hints, err := j.restoredHints(list)
+	if err != nil {
+		return nil, err
+	}
 	p.start(j.Inputs, list, j.Prompt, j.Feedback)
+	p.ReviewHints = hints
 	p.resetEvidence(false)
 	p.Resumed = true
 	p.PendingQA = j.Draft != nil

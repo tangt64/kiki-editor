@@ -1,4 +1,4 @@
-# KIKI Editor Desktop Beta 1.2.0-beta.6
+# KIKI Editor Desktop Beta 1.2.0-beta.7
 
 [한국어](README.md) · English
 
@@ -6,9 +6,9 @@ This beta targets Ubuntu 24.04 x64 and requires GTK 3 and WebKitGTK 4.1. Launch 
 
 ~~~sh
 sudo apt install libgtk-3-0t64 libwebkit2gtk-4.1-0
-sha256sum -c --ignore-missing KIKI-Editor-Desktop-1.2.0-beta.6-SHA256SUMS.txt
+sha256sum -c --ignore-missing KIKI-Editor-Desktop-1.2.0-beta.7-SHA256SUMS.txt
 mkdir -p kiki-desktop-beta
-tar -xzf KIKI-Editor-Desktop-1.2.0-beta.6-linux-amd64.tar.gz -C kiki-desktop-beta
+tar -xzf KIKI-Editor-Desktop-1.2.0-beta.7-linux-amd64.tar.gz -C kiki-desktop-beta
 cd kiki-desktop-beta
 ./install-desktop-linux.sh install
 "$HOME/.local/bin/kiki-desktop" -desktop "$PWD/example.txt"
@@ -16,7 +16,7 @@ cd kiki-desktop-beta
 
 Run `./install-desktop-linux.sh update` from the newer package. Use `./install-desktop-linux.sh rollback` to restore the previous release. The installer adds a **KIKI Editor (Beta)** desktop entry.
 
-### Shared local history in the beta.6 release
+### Shared local history in the beta.7 release
 
 Open the **same project folder** with the same user and settings directory in Web, Desktop and ke. Opening one file directly creates a separate workspace. Enable history to persist approved changes.
 
@@ -33,3 +33,11 @@ In ke, open F1 → F5 and select a slot with the arrow keys. F2 saves, Enter res
 Temporary storage is off by default. Opting in saves original code, proposals, requests, check records and conversations as plain text. Avoid storing sensitive material. Approval or discard clears the temporary copy. Enable approved history separately to retain conversations after approval.
 
 Close all windows and back up the project and the entire settings directory before rollback. Defaults are `%AppData%\kiki-editor` on Windows and `~/.config/kiki-editor` on Linux. Use your configured path if different. Approved history exports omit pending conversations. Beta.5 cannot read a beta.6 review saved with questions. Do not delete it. Set `KIKI_CONFIG_HOME` to a separate empty folder during rollback. After updating again, close the app and switch back to the original settings directory. If damaged, keep the current directory separately and restore a known-good backup. Compare any externally modified source before reviewing it again.
+
+## Guided fixes in beta.7
+
+- In Web or Desktop, select a change block and choose **힌트 받기** (Get a hint). On confirmation, the first request sends the before and after code, language and one failing test name if available. The next two hints require no further model requests.
+- Choose **직접 고치기** (Edit directly), then rerun isolated checks and request another AI review. In `ke`, press F1 → F4 during review, then F2 for hints or F3 to edit. Checking pending code requires `-tools` in a trusted project and a supported isolation environment.
+- Choose **문답과 함께 보관** (Save with Q&A) to resume hints and conversations in the same local project across Web, Desktop and `ke`. The editor stores the review as plain text in your settings directory. Recheck results and block selections after restoring. Files remain unchanged until you approve.
+
+Beta.6 cannot restore beta.7 hints. Use a separate empty settings directory during rollback.

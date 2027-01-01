@@ -55,7 +55,7 @@ func (m *consoleUI) openLocker(slot int, startup bool) {
 		}
 		h.rows = append(h.rows, "복구 시 블록 선택 및 검사 판정을 초기화합니다. 자동 저장·전송 없음.")
 	} else if len(p.Review) > 0 {
-		h.rows = append(h.rows, "검토 후보와 문답을 개인 설정에 7일간 평문으로 저장합니다.", "승인 또는 폐기할 때 임시 문답을 지웁니다.", strings.Join(p.Paths, ", "))
+		h.rows = append(h.rows, "검토 후보와 문답·힌트를 개인 설정에 7일간 평문으로 저장합니다.", "승인 또는 폐기할 때 임시 문답을 지웁니다.", strings.Join(p.Paths, ", "))
 	} else {
 		h.rows = append(h.rows, "보관된 검토가 없습니다.")
 	}

@@ -101,6 +101,8 @@ func (s *accessSession) permit(c command) bool {
 		return s.allowed(lab.Propose, lab.SendToModel)
 	case "approve":
 		return s.allowed(lab.Propose, lab.Approve)
+	case "pythonSuggest", "pythonCheck":
+		return s.portal == nil && s.project != nil && s.project.PythonCheck && s.allowed(lab.Read, lab.Propose, lab.Verify)
 	case "verify":
 		return s.allowed(lab.Verify)
 	case "build", "run", "checktest", "lsp":
@@ -328,7 +330,7 @@ func (g *gateway) login(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, a := range assigned.Allow {
 		switch a {
-		case lab.Read, lab.Propose, lab.Approve, lab.SendToModel:
+		case lab.Read, lab.Propose, lab.Approve, lab.SendToModel, lab.Verify:
 			grant.Permissions[a] = true
 		default:
 			deny()
@@ -371,6 +373,7 @@ func (g *gateway) login(w http.ResponseWriter, r *http.Request) {
 		s.previewRun = a.Run && s.allowed(lab.Propose) && os.Getenv("KIKI_BETA_IMAGE") != ""
 		p.PreviewRun = s.previewRun
 	}
+	p.PythonCheck = os.Getenv("KIKI_PYTHON_QUEUE") != "" && s.allowed(lab.Read, lab.Propose, lab.Verify)
 	s.project = p
 	sessionKey := rand.Text()
 	s.serve = handler(p, g.host, sessionKey)
@@ -389,7 +392,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "host", 403)
 		return
 	}
-	if r.Method == "GET" && (r.URL.Path == "/" || r.URL.Path == "/kiki.js" || r.URL.Path == "/kiki.css") {
+	if isFavicon(r) || r.Method == "GET" && (r.URL.Path == "/" || r.URL.Path == "/kiki.js" || r.URL.Path == "/kiki.css") {
 		if r.URL.Path == "/" {
 			if cfg, _, e := g.config(); e == nil && cfg.Beta {
 				w.Header().Set("X-Kiki-Beta", "1")

@@ -12,7 +12,7 @@ COPY go.mod go.sum ./
 RUN go mod download && go mod verify
 COPY *.go index.html ./
 COPY internal/lab/ internal/lab/
-COPY --from=web /src/web/kiki.js /src/web/kiki.css ./web/
+COPY --from=web /src/web/kiki.js /src/web/kiki.css /src/web/favicon.ico ./web/
 RUN go build -mod=readonly -trimpath -buildvcs=false -ldflags="-s -w" -o /kiki . && /kiki -version
 
 FROM docker.io/library/alpine:3.23

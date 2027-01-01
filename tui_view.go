@@ -140,6 +140,8 @@ func (m *consoleUI) editorView() string {
 }
 func (m *consoleUI) panelRows() []string {
 	switch m.panel {
+	case "hints":
+		return m.hintRows()
 	case "locker":
 		return m.locker.rows
 	case "recovery":
@@ -200,7 +202,7 @@ func (m *consoleUI) panelRows() []string {
 		}
 		return rows
 	case "help":
-		return []string{"F5 검토 보관함 · 문답과 함께 보관 / 복구", "F8 AI 이력 · 검토 중 F1 → F8 또는 Ctrl+J", "파일을 열면 바로 입력합니다.", "F2 검토 → 포함/제외 → F12 최종 확인", "최종 화면에서 F2로 승인 저장", "Ctrl+Z 실행 취소 · Ctrl+Y 다시 실행", "Ctrl+O 열기 · Ctrl+F 검색 · Ctrl+R 바꾸기", "Ctrl+S 검토 · Ctrl+T AI · Ctrl+Q 종료", "Ctrl+P 메뉴 · Esc 뒤로", "빌드·실행·셸은 -tools가 필요합니다."}
+		return []string{"F4 직접 풀어보기 · 검토 중 힌트 / 직접 수정 / 재검사", "F5 검토 보관함 · 문답과 함께 보관 / 복구", "F8 AI 이력 · 검토 중 F1 → F8 또는 Ctrl+J", "파일을 열면 바로 입력합니다.", "F2 검토 → 포함/제외 → F12 최종 확인", "최종 화면에서 F2로 승인 저장", "Ctrl+Z 실행 취소 · Ctrl+Y 다시 실행", "Ctrl+O 열기 · Ctrl+F 검색 · Ctrl+R 바꾸기", "Ctrl+S 검토 · Ctrl+T AI · Ctrl+Q 종료", "Ctrl+P 메뉴 · Esc 뒤로", "빌드·실행·셸은 -tools가 필요합니다."}
 	case "menu":
 		var rows []string
 		for _, a := range m.actions() {
@@ -211,7 +213,7 @@ func (m *consoleUI) panelRows() []string {
 	return nil
 }
 func (m *consoleUI) panelView() string {
-	heading := map[string]string{"locker": "검토 보관함", "files": "파일 열기", "find": "검색", "replace": "한 곳 바꾸기", "help": "도움말", "settings": "설정 · 이번 세션", "menu": "작업 메뉴", "evidence": "검토 근거"}[m.panel]
+	heading := map[string]string{"hints": "직접 풀어보기", "locker": "검토 보관함", "files": "파일 열기", "find": "검색", "replace": "한 곳 바꾸기", "help": "도움말", "settings": "설정 · 이번 세션", "menu": "작업 메뉴", "evidence": "검토 근거"}[m.panel]
 	if label := map[string]string{"recovery": "세션 복구", "git": "Git 상태", "git-diff": "Git 변경 비교 · " + m.gitCommand, "tool-log": "빌드 · 실행 로그"}[m.panel]; label != "" {
 		heading = label
 	}
@@ -229,6 +231,8 @@ func (m *consoleUI) panelView() string {
 	rows := m.panelRows()
 	hint := "↑↓ 이동   Enter 선택   Esc 뒤로"
 	switch m.panel {
+	case "hints":
+		hint = "F2 힌트   F3 직접 수정   F6 격리 검사   ↑↓ 이동   Esc 닫기"
 	case "locker":
 		hint = "Enter 검토 복구   F5 새로고침·비교   ← → 보관함   Esc 닫기"
 		if len(m.p.Review) > 0 && !m.locker.pending {

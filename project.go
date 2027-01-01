@@ -17,12 +17,14 @@ import (
 )
 
 type command struct {
-	IncludeQA              bool
-	Days                   int
-	Backup                 *codeBackup
-	Thread, ThreadRevision string
-	Slot                   int
-	Settings               options
+	RetryFormat, ReviewProgress, FreshReview bool
+	PythonCases                              string
+	IncludeQA                                bool
+	Days                                     int
+	Backup                                   *codeBackup
+	Thread, ThreadRevision                   string
+	Slot                                     int
+	Settings                                 options
 	buildOptions
 	Lang                       string
 	Modes                      map[string]string
@@ -36,6 +38,8 @@ type command struct {
 	Bases       map[string]string
 }
 type snapshot struct {
+	PythonCheck               bool
+	ReviewHints               map[int]reviewHint
 	PendingQA, Resumed        bool
 	StorageLimit, StorageUsed int64
 	Beta, PreviewRun          bool
@@ -226,6 +230,7 @@ func (p *project) validate(inputs []change) error {
 }
 
 func (p *project) start(inputs []change, list []proposal, prompt, feedback string) {
+	p.ReviewHints = nil
 	p.Resumed = false
 	p.failed = nil
 	p.codeThreads = nil
@@ -243,6 +248,7 @@ func (p *project) start(inputs []change, list []proposal, prompt, feedback strin
 
 func (p *project) end(msg string) {
 	p.Resumed = false
+	p.ReviewHints = nil
 	p.PendingQA = false
 	p.Final = false
 	p.failed = nil

@@ -441,6 +441,20 @@ func (p *project) build(ctx context.Context, c command, emit func(string) error)
 	if c.Output == "" {
 		c.Output = "build"
 	}
+	if c.Action == "verify" && len(p.Review) > 0 {
+		if c.Choice != "" && c.Choice != p.Candidate {
+			p.mu.Unlock()
+			return buildResult{}, errors.New("검토 후보가 변경되었습니다")
+		}
+		lock, err := p.activeJournal()
+		if err != nil {
+			p.mu.Unlock()
+			return buildResult{}, err
+		}
+		if lock != nil {
+			lock.Close()
+		}
+	}
 	steps, e := p.plan(c)
 	if e == nil {
 		e = p.validate(p.inputs)
@@ -468,6 +482,13 @@ func (p *project) build(ctx context.Context, c command, emit func(string) error)
 		}
 	}
 	if e != nil {
+		if c.Action == "verify" && len(p.Review) > 0 && p.validate(p.inputs) == nil {
+			proof := executionResult(c, p.Candidate, "", true)
+			proof.Kind, proof.Status = "environment", "검사 준비 실패 · 미실행"
+			if err := p.applyVerification(proof, true); err != nil {
+				e = err
+			}
+		}
 		p.mu.Unlock()
 		return buildResult{}, e
 	}
@@ -515,8 +536,9 @@ func (p *project) build(ctx context.Context, c command, emit func(string) error)
 		e = ctx.Err()
 	}
 	proof := executionResult(c, p.Candidate, log.buf.String(), e != nil)
+	classifyRun(proof, log.buf.String(), e, ctx.Err())
 	if e != nil {
-		fmt.Fprintln(log, "\nFAIL ·", e)
+		fmt.Fprintln(log, "\nFAIL ·", proof.Status, e)
 	} else if c.Action == "verify" {
 		fmt.Fprintln(log, "\n"+proof.Status)
 	} else if strings.Contains(log.buf.String(), "[no test files]") || strings.Contains(log.buf.String(), "[no tests to run]") {
@@ -531,20 +553,7 @@ func (p *project) build(ctx context.Context, c command, emit func(string) error)
 			p.mu.Unlock()
 			return buildResult{}, err
 		}
-		if p.Execution != nil {
-			p.LastExecution = p.Execution
-		}
-		p.Execution = proof
-		p.Verification = proof.Status
-		p.record(proof.Status)
-		if e != nil {
-			p.FailedReview = true
-			p.failed = p.candidates()
-		} else {
-			p.FailedReview = false
-			p.failed = nil
-		}
-		if err := p.syncJournal("verification"); err != nil {
+		if err := p.applyVerification(proof, e != nil); err != nil {
 			p.mu.Unlock()
 			return buildResult{}, err
 		}

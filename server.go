@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-//go:embed index.html web/kiki.js web/kiki.css
+//go:embed index.html web/kiki.js web/kiki.css web/favicon.ico
 var assets embed.FS
 
 func serve(path string, tests, enabled bool) {
@@ -47,6 +47,10 @@ func serveWeb(p *project) {
 	}
 }
 
+func isFavicon(r *http.Request) bool {
+	return r.URL.Path == "/favicon.ico" && (r.Method == http.MethodGet || r.Method == http.MethodHead)
+}
+
 func handler(p *project, host, key string) http.Handler {
 	return webHandler(p, host, key, nil)
 }
@@ -59,6 +63,12 @@ func webHandler(p *project, host, key string, recovery *localResume) http.Handle
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if r.Host != host {
 			http.Error(w, "host", 403)
+			return
+		}
+		if isFavicon(r) {
+			icon, _ := assets.ReadFile("web/favicon.ico")
+			w.Header().Set("Content-Type", "image/x-icon")
+			http.ServeContent(w, r, "favicon.ico", time.Time{}, bytes.NewReader(icon))
 			return
 		}
 		if recovery != nil && r.URL.Path == "/local-resume" {
@@ -230,7 +240,39 @@ func webHandler(p *project, host, key string, recovery *localResume) http.Handle
 			}
 			enc.Encode(map[string]string{"Log": out})
 			return
+		case "pythonSuggest":
+			out, err := p.suggestPython(c)
+			if err != nil {
+				fail(err)
+				return
+			}
+			enc.Encode(out)
+			return
+		case "pythonCheck":
+			out, err := p.checkPython(r.Context(), c)
+			if err != nil {
+				fail(err)
+				return
+			}
+			enc.Encode(out)
+			return
 		case "audit", "criteria":
+			if c.ReviewProgress && c.Action == "audit" {
+				w.Header().Set("Content-Type", "application/x-ndjson")
+				w.Header().Set("X-Accel-Buffering", "no")
+				result, err := p.auditProgress(r.Context(), c, func(retry bool) error {
+					if err := enc.Encode(map[string]bool{"Retry": retry}); err != nil {
+						return err
+					}
+					return http.NewResponseController(w).Flush()
+				})
+				if err != nil {
+					enc.Encode(map[string]string{"Error": err.Error()})
+					return
+				}
+				enc.Encode(map[string]ReviewState{"State": result})
+				return
+			}
 			result, e := p.audit(r.Context(), c)
 			if e != nil {
 				fail(e)

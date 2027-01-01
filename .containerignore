@@ -16,5 +16,6 @@ web/**
 !web/*.jsx
 !web/languages.js
 !web/*.css
+!web/favicon.ico
 web/kiki.css
 **/*_test.go

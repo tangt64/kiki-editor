@@ -49,10 +49,14 @@ func modelRequest(ctx context.Context, src, prompt string, emit update, system, 
 	if url == "" || name == "" {
 		return "", errors.New("KIKI_URL과 KIKI_MODEL을 설정하세요")
 	}
+	userText := prompt + "\nSOURCE:\n" + src
+	if strings.EqualFold(name, "Qwen3-8B") && strings.HasPrefix(system, "Independently review candidate Text") {
+		userText += "\n/no_think"
+	}
 	stream := emit != nil && os.Getenv("KIKI_STREAM") != "0"
 	body, _ := json.Marshal(map[string]any{"model": name, "stream": stream, "messages": []map[string]string{
 		{"role": "system", "content": system},
-		{"role": "user", "content": prompt + "\nSOURCE:\n" + src}}})
+		{"role": "user", "content": userText}}})
 	req, e := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(body))
 	if e != nil {
 		return "", errors.New("모델 주소를 확인하세요")
@@ -64,7 +68,10 @@ func modelRequest(ctx context.Context, src, prompt string, emit update, system, 
 	client := http.Client{Timeout: 3 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, e := client.Do(req)
 	if e != nil {
-		return "", errors.New("모델 연결 실패 또는 시간 초과")
+		if errors.Is(e, context.DeadlineExceeded) {
+			return "", errors.New("모델 응답 시간 초과 · 같은 후보로 다시 시도하세요")
+		}
+		return "", errors.New("모델 연결 실패 · 연결을 확인한 후 다시 시도하세요")
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {

@@ -9,6 +9,7 @@ import (
 
 // Only these questions can reach the reader in hint mode.
 var coachHints = map[string][3]string{
+	"value":    {"실패한 테스트가 기대하는 값과 지금 반환되는 값을 각각 적어 보세요.", "반환식에서 어떤 값이 결과를 결정하나요? 입력이 바뀌어도 같은 값이 나오는지 살펴보세요.", "기대값을 만드는 규칙을 한 문장으로 적고 반환식에 적용한 뒤 같은 테스트를 다시 실행해 보세요."},
 	"boundary": {"가장 작은 입력에서는 어떤 결과가 나와야 할까요?", "빈 입력과 원소 한 개를 넣고 첫 단계와 마지막 단계를 적어 보세요.", "마지막으로 처리할 위치와 처리를 멈출 위치를 비교해 보세요."},
 	"state":    {"실행 중 값이 바뀌는 변수는 무엇인가요?", "두 번 반복하면서 각 변수의 이전 값과 새 값을 표로 적어 보세요.", "처음 예상과 달라지는 대입에서 이전 값이 아직 필요한지 확인해 보세요."},
 	"branch":   {"입력에 따라 어느 경로로 갈지 예상해 보세요.", "각 조건을 참과 거짓으로 만드는 입력을 하나씩 골라 보세요.", "둘 이상의 조건을 만족하거나 아무 조건도 만족하지 않는 입력은 어디로 갈까요?"},
@@ -18,6 +19,9 @@ var coachHints = map[string][3]string{
 }
 
 func (p *project) coach(ctx context.Context, c command) (string, error) {
+	if c.Mode == "reviewHint" {
+		return p.requestReviewHint(ctx, c)
+	}
 	if !c.Confirmed || !valid(c.Text) || strings.TrimSpace(c.Text) == "" || len(c.Choice) > 2048 || len(c.Lang) > 32 {
 		return "", errors.New("전송할 선택 영역과 질문을 확인하세요")
 	}

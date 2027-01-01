@@ -12,6 +12,7 @@ import (
 // A pending conversation belongs to an explicit review slot, not the archive
 // of approved code. Only the process with the latest digest can update it.
 type pendingReview struct {
+	Hints    map[int]reviewHint `json:",omitempty"`
 	Revision string
 	Client   string
 	Threads  map[int]*codeThread
@@ -78,7 +79,7 @@ func (p *project) attachPending(j *journal) error {
 	if historySensitive(j.Prompt, j.Feedback, j.Rules) {
 		return sensitiveHistory
 	}
-	j.Draft = &pendingReview{rand.Text(), p.historyClient(), p.codeThreads}
+	j.Draft = &pendingReview{Revision: rand.Text(), Client: p.historyClient(), Threads: p.codeThreads, Hints: p.ReviewHints}
 	return nil
 }
 

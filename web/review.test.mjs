@@ -6,6 +6,8 @@ import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 const original = readFileSync("example.txt", "utf8");
+let resumeRetry;
+const retry = new Promise(resolve => {resumeRetry = resolve;});
 let calls = 0,
   finish;
 const generated = new Promise((resolve) => {
@@ -20,6 +22,7 @@ const server = createServer(async (req, res) => {
     content = JSON.stringify(["빈 이름 검사 `Welcome`"]);
   if (system.includes("Independently review")) {
     calls++;
+    if (calls === 2) await retry;
     content = JSON.stringify([
       {
         Status: "fail",
@@ -43,7 +46,7 @@ const server = createServer(async (req, res) => {
   res.setHeader("content-type", "application/json");
   res.end(
     JSON.stringify({
-      choices: [{ message: { content }, finish_reason: "stop" }],
+      choices: [{ message: { content: calls === 1 ? "[]" : content }, finish_reason: "stop" }],
       usage: { total_tokens: 9 },
     }),
   );
@@ -91,6 +94,9 @@ try {
   assert.equal(readFileSync("example.txt", "utf8"), original);
   finish();
   await page.locator(".audit input[type=checkbox]:checked").waitFor();
+  await page.getByText("형식 오류 · 재시도 1/1", { exact: true }).waitFor();
+  assert.equal(readFileSync("example.txt", "utf8"), original);
+  resumeRetry();
   await page
     .getByText("빈 이름 처리가 없습니다", { exact: false })
     .first()
@@ -103,7 +109,7 @@ try {
   await page.keyboard.press("Escape");
   await click("폐기");
   assert.equal(readFileSync("example.txt", "utf8"), original);
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   assert.deepEqual(errors, []);
   console.log(
     "PASS review generation, independent checks, cached verdict, exception guard, discard",
@@ -113,6 +119,7 @@ try {
   if (page) console.log((await page.locator("body").innerText()).slice(0, 550));
   process.exitCode = 1;
 } finally {
+  resumeRetry();
   finish();
   proc.kill();
   await browser?.close();

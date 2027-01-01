@@ -134,6 +134,14 @@ func (m *consoleUI) startWithThread(action string, conversation bool) tea.Cmd {
 	m.elapsed = 0
 	m.stopping = false
 	m.originView = false
+	if action == "hint" {
+		d := p.Review[m.reviewFile]
+		c.ID = d.Blocks[m.block].ID
+		c.Mode = "reviewHint"
+		c.Path = d.Path
+		c.Slot = p.ReviewHints[c.ID].Level
+		c.Text = p.failingTest()
+	}
 	if action == "verify" {
 		c.Environment = m.input.Value()
 		c.Path = p.Review[m.reviewFile].Path
@@ -168,6 +176,8 @@ func (m *consoleUI) startWithThread(action string, conversation bool) tea.Cmd {
 		var e error
 		note := ""
 		switch action {
+		case "hint":
+			_, e = p.coach(ctx, c)
 		case "model-check":
 			_, e = modelRequest(ctx, "", "Reply with OK.", nil, "Connection check. Reply only OK.", p.Model, nil)
 			if e == nil {
@@ -264,6 +274,13 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.cancel = nil
 		m.mode = ""
 		m.note = v.message
+		if m.lastAction == "hint" {
+			m.openPanel("hints")
+			if v.err != nil {
+				m.note = v.err.Error()
+			}
+			return m, nil
+		}
 		m.offset = 0
 		if m.lastAction == "verify" || m.lastAction == "build" || m.lastAction == "run" || m.lastAction == "checktest" {
 			m.toolLog = v.message
@@ -336,6 +353,15 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.originView = false
 		}
 		return m, nil
+	}
+	if m.mode == "" && ok && !key.Paste && len(p.Review) > 0 && !p.Final {
+		if m.panel == "help" && key.Type == tea.KeyF4 {
+			m.openPanel("hints")
+			return m, nil
+		}
+		if m.panel == "hints" {
+			return m, m.coachKey(key)
+		}
 	}
 	if m.panel == "locker" && m.mode == "" {
 		if ok && key.Type == tea.KeyF10 && !key.Paste {
@@ -414,6 +440,12 @@ func (m *consoleUI) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				cmd.Env = p.Tools.environment()
 				m.mode = ""
 				return m, tea.ExecProcess(cmd, func(err error) tea.Msg { return shellExit{err} })
+			}
+			if m.mode == "revise" {
+				if !key.Paste {
+					m.submitRevision()
+				}
+				return m, nil
 			}
 			if m.mode != "edit" {
 				return m, m.start(m.mode)
@@ -658,12 +690,12 @@ func (m *consoleUI) View() string {
 			body = m.base
 		}
 		help = "F2 중지  F3 원본  F4 응답"
-		note = fmt.Sprintf("%s · %d초 · 원본 유지", map[string]string{"history-question": "AI 문답", "ask": "코드 생성", "rewrite": "재작성", "audit": "AI 검토", "verify": "격리 검사"}[m.lastAction], int(m.elapsed.Seconds()))
+		note = fmt.Sprintf("%s · %d초 · 원본 유지", map[string]string{"history-question": "AI 문답", "hint": "블록 힌트", "ask": "코드 생성", "rewrite": "재작성", "audit": "AI 검토", "verify": "격리 검사"}[m.lastAction], int(m.elapsed.Seconds()))
 		if m.stopping {
 			note = "중지 요청 중 · 원본 유지"
 		}
 	} else if m.inputMode() {
-		label := map[string]string{"ask": "모델 전송", "edit": "직접 편집", "rewrite": "수정 요청", "audit": "원본·후보와 요구사항 전송", "verify": "격리 환경 입력 (wsl / docker / podman / bwrap / ssh) · 프로젝트 전송", "build": "로컬 빌드 승인", "run": "로컬 실행 승인"}[m.mode]
+		label := map[string]string{"revise": "후보 직접 수정 · F2 새 후보 검토", "ask": "모델 전송", "edit": "직접 편집", "rewrite": "수정 요청", "audit": "원본·후보와 요구사항 전송", "verify": "격리 환경 입력 (wsl / docker / podman / bwrap / ssh) · 프로젝트 전송", "build": "로컬 빌드 승인", "run": "로컬 실행 승인"}[m.mode]
 		if m.mode == "shell" {
 			label = "사용할 셸 이름 · bash / sh / cmd / powershell / pwsh"
 		}

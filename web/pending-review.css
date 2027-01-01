@@ -61,6 +61,17 @@
   color: #e5e7eb;
   text-align: right;
 }
+.reviewHints { margin-top:10px; border-top:1px solid #41444a; padding-top:10px; }
+.hintHeading,.hintActions,.hintActions button { display:flex; align-items:center; gap:5px; }
+.hintHeading { font-weight:600; }
+.hintHeading svg { color:#ffd34e; }
+.hintHeading span { margin-left:auto; color:#bbc1cb; font-weight:400; font-size:12px; }
+.reviewHints ol { margin:7px 0; padding-left:21px; }
+.reviewHints li { margin-bottom:5px; color:#bfc3cd; }
+.reviewHints li:last-child { color:#e5e7eb; }
+.reviewHints li::marker { color:#ffd34e; }
+.hintActions { flex-wrap:wrap; }
+.hintActions button:first-child { color:#ffd34e; border-color:#665632; }
 .pendingPrompt {
   max-height: 5em;
   overflow: auto;

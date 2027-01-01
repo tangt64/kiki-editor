@@ -5,13 +5,18 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <title>KIKI Editor</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="stylesheet" href="/kiki.css" />
     <script defer src="/kiki.js"></script>
   </head>
   <body>
     <div id="root">
-      터미널에서 kiki.exe -gui example.txt를 실행하고 표시된 세션 주소를 열어
-      주세요.
+      <div role="status" aria-label="KIKI Editor 로딩 중" style="position:fixed;inset:0;display:grid;place-items:center;background:#191b1f">
+        <svg aria-hidden="true" width="36" height="34" viewBox="0 0 28 26">
+          <path fill="#ffd34e" d="M0 0h7v26H0zm8 13L18 0h9L16 13l11 13h-9z" />
+        </svg>
+        <noscript>에디터를 열려면 JavaScript를 켜 주세요.</noscript>
+      </div>
     </div>
   </body>
 </html>

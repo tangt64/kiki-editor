@@ -1,14 +1,14 @@
-# KIKI Editor · ke 1.2.0-beta.6
+# KIKI Editor · ke 1.2.0-beta.7
 
 [한국어](README.md) · English
 
 Standalone terminal editor for Linux amd64. The installer needs a Linux shell, `flock`, and `sha256sum`.
 
 ~~~sh
-sha256sum -c KIKI-Editor-ke-1.2.0-beta.6-SHA256SUMS.txt
-mkdir -p ke-1.2.0-beta.6
-tar -xzf KIKI-Editor-ke-1.2.0-beta.6-linux-amd64.tar.gz -C ke-1.2.0-beta.6
-cd ke-1.2.0-beta.6
+sha256sum -c KIKI-Editor-ke-1.2.0-beta.7-SHA256SUMS.txt
+mkdir -p ke-1.2.0-beta.7
+tar -xzf KIKI-Editor-ke-1.2.0-beta.7-linux-amd64.tar.gz -C ke-1.2.0-beta.7
+cd ke-1.2.0-beta.7
 sh install-ke.sh install ./ke
 "$HOME/.local/bin/ke" ./example.txt
 ~~~
@@ -17,7 +17,7 @@ Extract the next version into a separate directory and use `sh install-ke.sh upd
 
 Use F1 for help, F7 for AI, and F10 to exit. Use F2 to submit the prompt or review criteria. Include changes, press F12 for final review, and press F2 to approve and save. Configure your own OpenAI-compatible endpoint using `KIKI_URL`, `KIKI_MODEL`, optional `KIKI_REVIEW_MODEL`, and `KIKI_KEY` if required. F11 opens session settings. Check the files selected for transmission before submitting.
 
-### ke history shortcuts in the beta.6 release
+### ke history shortcuts in the beta.7 release
 
 Press F8 in an unmodified file. During review press F1 then F8, or Ctrl+J. F8 alone still compares changes during review.
 
@@ -36,3 +36,11 @@ In ke, open F1 → F5 and select a slot with the arrow keys. F2 saves, Enter res
 Temporary storage is off by default. Opting in saves original code, proposals, requests, check records and conversations as plain text. Avoid storing sensitive material. Approval or discard clears the temporary copy. Enable approved history separately to retain conversations after approval.
 
 Close all windows and back up the project and the entire settings directory before rollback. Defaults are `%AppData%\kiki-editor` on Windows and `~/.config/kiki-editor` on Linux. Use your configured path if different. Approved history exports omit pending conversations. Beta.5 cannot read a beta.6 review saved with questions. Do not delete it. Set `KIKI_CONFIG_HOME` to a separate empty folder during rollback. After updating again, close the app and switch back to the original settings directory. If damaged, keep the current directory separately and restore a known-good backup. Compare any externally modified source before reviewing it again.
+
+## Guided fixes in beta.7
+
+- In Web or Desktop, select a change block and choose **힌트 받기** (Get a hint). On confirmation, the first request sends the before and after code, language and one failing test name if available. The next two hints require no further model requests.
+- Choose **직접 고치기** (Edit directly), then rerun isolated checks and request another AI review. In `ke`, press F1 → F4 during review, then F2 for hints or F3 to edit. Checking pending code requires `-tools` in a trusted project and a supported isolation environment.
+- Choose **문답과 함께 보관** (Save with Q&A) to resume hints and conversations in the same local project across Web, Desktop and `ke`. The editor stores the review as plain text in your settings directory. Recheck results and block selections after restoring. Files remain unchanged until you approve.
+
+Beta.6 cannot restore beta.7 hints. Use a separate empty settings directory during rollback.

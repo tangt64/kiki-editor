@@ -1,3 +1,5 @@
+import { ReviewTimer } from "./review-timer";
+import { PythonCheck, ReviewStats } from "./python-check";
 import { Attempts } from "./revise";
 import { Evidence } from "./evidence";
 import React, { useState, useEffect, useRef } from "react";
@@ -77,6 +79,32 @@ export function useAudit({
   const controller = useRef(),
     seen = useRef("");
   const candidate = s?.Candidate;
+   const [phase,setPhase] = useState("");
+   const [again,setAgain] = useState(null);
+   const [cases, setCases] = useState("");
+   const python = s?.PythonCheck && s?.Review?.length === 1 && /\.py$/i.test(s.Review[0].Path);
+   useEffect(()=>{ if (!candidate) setCases(""); },[candidate]);
+   async function runPython() {
+     if (running || busy || !python) return;
+     const ctl = new AbortController();
+     controller.current = ctl;
+     work(true);
+     B("verify");
+     setPhase("Python 격리 테스트");
+     message("");
+     try {
+       const next=await call("pythonCheck",{Version:s.Version,Choice:candidate,Path:s.Review[0].Path,
+         Text:text,PythonCases:cases,Confirmed:true},ctl.signal);
+       state(old=>old.Candidate===candidate && old.Version===next.Version ? next : old);
+       message(next.Verification);
+     } catch(e) {
+       message(ctl.signal.aborted?"검사 중지":e.message);
+       try { const next=await call("state");state(old=>old.Candidate===candidate && old.Version===next.Version ? next : old); } catch {}
+     } finally {
+       work(false);
+       B("");
+     }
+   }
   const text = (rules.trim() || s?.Prompt || prompt)
     .split("\n")
     .map((x) => x.trim())
@@ -125,12 +153,16 @@ export function useAudit({
     }
     return () => controller.current?.abort();
   }, [candidate]);
-  async function check(kind, verify = false, follow = false) {
+  const retryKey = JSON.stringify([candidate,s?.Version,key,text,prompt,s?.Reviewer]);
+  useEffect(()=>setAgain(null),[retryKey]);
+  async function check(kind, verify = false, follow = false, retry = null, fresh = false) {
+    setAgain(null);
+    setPhase(kind==="criteria"?"요구사항 분석 중":"모델 응답 대기");
     if (running) return;
     const ctl = new AbortController();
     controller.current = ctl;
     work(true);
-    message("검사 중…");
+    message("");
     const version = s.Version;
     let reviewError = "";
     B("audit");
@@ -142,6 +174,12 @@ export function useAudit({
             Version: version,
             Choice: candidate,
             Text: kind === "criteria" ? prompt : text,
+            FreshReview: fresh,
+            RetryFormat: kind !== "criteria",
+            ReviewProgress: kind !== "criteria",
+            progress: ({Retry}) => {
+              if (!ctl.signal.aborted) setPhase(Retry ? "형식 오류 · 재시도 1/1" : "모델 응답 대기");
+            },
             Confirmed: true,
           },
           ctl.signal,
@@ -167,19 +205,21 @@ export function useAudit({
       message("");
     } catch (e) {
       reviewError = ctl.signal.aborted ? "검사 중지" : e.message;
+      if (kind) setAgain({kind,follow,key:retryKey,fresh});
       message(reviewError);
     }
     if (verify && !ctl.signal.aborted) {
       B("verify");
-      message("격리 검증 중…");
+      setPhase("격리 검증 중");
       log("");
       try {
         const r = await call(
           "verify",
           {
-            Path: s.Review[0].Path,
+            Path: retry?.Path || s.Review[0].Path,
+            Choice: candidate,
             Version: version,
-            Environment: environment,
+            Environment: retry?.Environment || environment,
             Confirmed: true,
             progress: (x) => log((old) => (old + x.Log).slice(-5000)),
           },
@@ -193,11 +233,14 @@ export function useAudit({
             : old,
         );
         message(
-          [reviewError, r.OK ? "" : "격리 검증 실패"]
+          [reviewError, r.OK ? "" : next.Execution?.Status || "격리 검증 실패"]
             .filter(Boolean)
             .join(" · "),
         );
       } catch (e) {
+        const next = await call("state").catch(() => null);
+        if (next && next.Candidate === candidate && next.Version === version)
+          state(old => old.Candidate === candidate && old.Version === version ? next : old);
         message(
           [reviewError, ctl.signal.aborted ? "검증 취소" : e.message]
             .filter(Boolean)
@@ -351,8 +394,11 @@ export function useAudit({
         <>
           <div>
             검토 모델 · {s.Reviewer || "미설정"}
+            <br/><small>응답 형식 오류 시 같은 후보로 1회 자동 재시도</small>
+            {a?.Retried && <strong> · 재시도 완료</strong>}
             <br />
             전송 대상 · 요구사항과 원본 및 후보
+            <br/><small>단순 Python 함수명 변경에서 동작만 검토할 때는 원본을 제외합니다.</small>
             <br />
             {s.Review.map((d) => d.Path).join(", ")}
           </div>
@@ -377,8 +423,20 @@ export function useAudit({
               AI 검토 요청
             </button>
           )}
+          {a?.Requirements.join("\n")===text && !running && <>
+            <small>동일한 검토 요청은 캐시 사용 · 새로 검토하면 모델을 다시 호출합니다.</small>
+            <button className="btn" disabled={!!busy} onClick={()=>check("audit",false,false,null,true)}>AI 새로 검토</button>
+          </>}
+          {s.Execution?.Candidate === candidate && s.Tools.Enabled &&
+            ["test","environment","timeout","cancelled","build"].includes(s.Execution.Kind) && (
+              <button className="btn" disabled={busy || running} onClick={()=>{
+                if (confirm(s.Execution.Environment+" 환경에서 프로젝트 "+s.Files.length+"개 파일을 같은 후보로 다시 검사할까요?")) check("", true, false, s.Execution);
+              }}>같은 후보 재검사</button>
+            )}
           <Attempts s={s} ide={ide} busy={busy} />
-          <Evidence s={s} text={text} ide={ide} />{" "}
+          {python && <PythonCheck key={candidate} call={call} text={text} s={s} value={cases} setValue={setCases} disabled={running || !!busy} run={runPython}/>}
+           <ReviewStats s={s} exact={a?.Requirements.join("\n")===text} running={running} />
+           <Evidence s={s} text={text} ide={ide} cases={cases} python={python} />{" "}
           {s.Tools.Enabled && (
             <label>
               후보별 반복 검증 · {s.Review[0].Path}
@@ -409,6 +467,7 @@ export function useAudit({
           {logs && <pre>{logs}</pre>}
         </>
       )}
+      {running && <ReviewTimer phase={phase} />}
       {running && (
         <button
           onClick={() => {
@@ -421,6 +480,8 @@ export function useAudit({
         </button>
       )}
       <div role="status">{status}</div>
+      {!busy && !running && again?.key===retryKey &&
+        <button className="btn" onClick={()=>check(again.kind,false,again.follow,null,again.fresh)}>검토 재시도</button>}
       <small>
         검토·분석 {s.Calls}회 · 보고된 토큰 {s.Tokens}
         {s.ReviewCostUSD > 0 && " · 예상 $" + s.ReviewCostUSD.toFixed(5)}

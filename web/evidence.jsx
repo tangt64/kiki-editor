@@ -1,3 +1,4 @@
+import { Comparison } from "./python-check";
 import React from "react";
 
 const verdict = { pass: "충족", fail: "미충족", unknown: "미확인" };
@@ -6,12 +7,17 @@ function linked(rule, run) {
   const name = rule.match(/\[((?:[\w./-]+::)?Test[\w/.-]+)\]/u)?.[1];
   return name ? { name, status: run?.Tests?.[name] } : {};
 }
-export function Evidence({ s, text, ide }) {
+export function Evidence({ s, text, ide, cases, python }) {
   const audit = s.Audit,
     exact = audit?.Requirements.join("\n") === text;
   const rules = text ? text.split("\n") : [];
   const run = s.Execution?.Candidate === s.Candidate ? s.Execution : null;
   const prior = s.Previous;
+   const current = run?.Python && run.Python.Inputs===cases && run.Python.Rules.join("\n")===text;
+   function pythonStatus(i) {
+     const checks = current ? run.Python.Cases.filter(c=>c.Rule===i+1) : [];
+     return {name:"Python",status:checks.length ? (checks.every(c=>c.Pass)?"pass":"fail") : undefined};
+   }
   const rows = rules.map((rule, i) => {
     const check = exact ? audit.Checks[i] : null;
     const old = prior?.Audit?.Requirements.indexOf(rule) ?? -1;
@@ -20,7 +26,7 @@ export function Evidence({ s, text, ide }) {
       rule,
       check,
       before,
-      test: linked(rule, run),
+      test: python ? pythonStatus(i) : linked(rule, run),
       last: linked(rule, prior?.Execution),
     };
   });
@@ -32,6 +38,7 @@ export function Evidence({ s, text, ide }) {
   ).length;
   return (
     <section className="evidence">
+       {rows.length>0 && <Comparison rename={exact && audit.Rename} boundary={exact && audit.Boundary} rows={rows} run={run} current={current}/>}
       <div className="proofSummary">
         <b>요구사항 {rows.length}개</b>
         <small>실행 미확인 {unchecked}개</small>
@@ -42,10 +49,10 @@ export function Evidence({ s, text, ide }) {
         · 테스트 실패 {rows.filter((x) => x.test.status === "fail").length}개
       </small>
       <br />
-      <small>
+      {!python && <small>
         요구사항 끝에 [TestName]을 적으면 격리된 Go 테스트 결과를 연결합니다.
         이름이 겹치면 [패키지경로::TestName]을 사용하세요.
-      </small>
+      </small>}
       {audit && !exact && (
         <p className="yellow">요구사항 변경 · 다시 검토하세요</p>
       )}

@@ -7,9 +7,11 @@ import (
 	"time"
 )
 
-// Only structured events from an explicitly requested isolated Go test run
+// Only structured results from an explicitly requested isolated run
 // can supply named test evidence. Model responses cannot populate this field.
 type executionProof struct {
+	Python                               *pythonResults `json:",omitempty"`
+	Kind                                 string         `json:",omitempty"`
 	Candidate, Path, Environment, Status string
 	CheckedAt                            time.Time
 	Tests                                map[string]string
@@ -99,7 +101,15 @@ func executionResult(c command, candidate, log string, failed bool) *executionPr
 		}
 	}
 	if failed {
-		proof.Status = "검증 실패"
+		proof.Kind, proof.Status = "build", "검증 실패"
+		for _, status := range proof.Tests {
+			if status == "fail" {
+				proof.Kind, proof.Status = "test", "테스트 실패"
+				break
+			}
+		}
+	} else {
+		proof.Kind = "completed"
 	}
 	return proof
 }

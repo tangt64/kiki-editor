@@ -1101,7 +1101,7 @@ function App() {
             </div>
             <div className="chat">
               {!shared&&!s.Remote&&!s.ReadOnly&&!s.Beta&&s.Files?.length>0&&<PendingReview
-               {...{s,call,rules}} dirty={!!(edits.length||conflicts.length)} busy={!!busy}
+               {...{s,call,rules,state}} block={target} setBusy={B} revise={()=>{move(target);show("revise")}} dirty={!!(edits.length||conflicts.length)} busy={busy}
                restore={async (criteria)=>{if(criteria===null){state(await call("state"));return}setRules(criteria);await load(file)}}
                compare={()=>show("projects")}
                questions={()=>window.dispatchEvent(new Event("kiki-open-questions"))}

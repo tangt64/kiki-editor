@@ -108,3 +108,33 @@
   color: var(--dim);
   font-weight: 400;
 }
+
+.audit .pyCheck,.audit .checkBoard { margin:12px 0; padding:10px; background:var(--base); border:1px solid var(--edge); border-radius:7px }
+.audit .pyCheck small { display:block; margin:4px 0 }
+.audit .pyCheck textarea { font:12px/1.6 Consolas,monospace; resize:vertical; white-space:pre-wrap }
+.audit .pyCheck button {width:100%;color:var(--gold)}
+.audit .checkBoard .checkRow {display:grid;grid-template-columns:minmax(0,1fr) 55px 66px;gap:6px;align-items:center;padding:7px 0;margin:0;border-bottom:1px solid var(--edge)}
+.checkRow span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.checkRow b {color:var(--dim)}
+.checkRow .pass,.audit .checkBoard .green {color:#86dbb3}
+.checkRow .fail,.audit .checkBoard .red {color:#ff999b}
+.audit .checkBoard strong {display:block;margin-top:8px}
+.audit .checkBoard .pyCase {display:flex;gap:7px;margin:4px 0;line-height:1.5}
+.pyCase code {white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+
+.audit .checkBoard .renameNotice {display:block;position:static;width:auto;margin:0 0 8px;padding:0 0 8px;border-bottom:1px solid var(--edge);background:none}
+.audit .renameNotice strong {color:var(--gold);margin:0 0 3px}
+.audit .reviewTimer { margin:12px 0 6px; padding:10px 12px; border:1px solid var(--edge); border-left:3px solid var(--gold); background:var(--base); border-radius:6px }
+.reviewTimer strong { color:var(--gold) }
+.reviewTimer time { float:right; font-variant-numeric:tabular-nums }
+.reviewTimer small { display:block; margin-top:5px }
+
+.audit .reviewStats,.audit .caseDraft {margin-top:12px;padding:10px;border-radius:7px;background:var(--base);border:1px solid var(--edge)}
+.reviewStats header,.audit .reviewStats div {display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.reviewStats header span {color:var(--gold)}
+.reviewStats div span {font-size:11px;color:var(--dim)}
+.reviewStats div b {display:block;font-size:14px;font-variant-numeric:tabular-nums;color:var(--text,inherit)}
+.reviewStats small {display:block;margin-top:6px}
+.audit .caseDraft pre {white-space:pre-wrap;overflow-wrap:anywhere}
+.audit .boundaryAlert {border-left:2px solid #ff999b;padding:3px 8px;color:#ff999b}
+.audit .checkBoard .checkRow span {white-space:normal}

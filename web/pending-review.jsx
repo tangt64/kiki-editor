@@ -1,3 +1,4 @@
+import { ReviewHints } from "./review-hints";
 import React, { useEffect, useState } from "react";
 import { Archive, RefreshCw } from "lucide-react";
 import "./pending-review.css";
@@ -10,7 +11,7 @@ export function PendingReview({
   rules,
   restore,
   compare,
-  questions,
+  questions, block, setBusy, state, revise,
 }) {
   const [item, show] = useState(null),
     [error, fail] = useState(""),
@@ -45,7 +46,7 @@ export function PendingReview({
     if (
       save &&
       !confirm(
-        "이 컴퓨터의 보관함 1에 원본·후보·요구사항·검사 기록과 이후 문답을 7일간 평문으로 보관합니다. 승인 또는 폐기하면 임시 기록이 삭제됩니다. 계속할까요?",
+        "이 컴퓨터의 보관함 1에 원본·후보·요구사항·검사 기록과 블록 힌트·문답을 7일간 평문으로 보관합니다. 승인 또는 폐기하면 임시 기록이 삭제됩니다. 계속할까요?",
       )
     )
       return;
@@ -173,6 +174,8 @@ export function PendingReview({
             <span>실행 검사</span>
             <b>{execution?.Status || s.Verification || "미실행"}</b>
           </div>
+          <ReviewHints key={s.Candidate + ":" + block?.ID}
+            {...{s,block,call,busy,setBusy,state,revise}}/>
           {mismatch && (
             <p role="alert">
               AI 충족 의견과 실패한 테스트가 있습니다. 요구사항별 근거를
